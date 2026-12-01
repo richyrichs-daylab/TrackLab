@@ -560,7 +560,7 @@ fun Timeline(
                                 )
                                 if (isPattern) {
                                     // gesetzte Felder der Musikrolle als kleine Striche
-                                    val cellBars = 1.0 / (16.0 * tile.stretch)
+                                    val cellBars = 1.0 / (32.0 * tile.stretch)
                                     val cellPx = (cellBars * barPx).toFloat()
                                     val bandH = (clipH - 16.dp.toPx()) / laneCount
                                     val tw = maxOf(2.dp.toPx(), cellPx * 0.7f)
