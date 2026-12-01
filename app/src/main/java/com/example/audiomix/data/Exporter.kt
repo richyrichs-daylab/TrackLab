@@ -34,6 +34,8 @@ object Exporter {
         var createdUri: Uri? = null
         try {
             if (!renderer.prepare()) return null
+            renderer.enableParallel()
+            AudioImport.progress.set(0)
 
             val baseName = project.name
                 .replace(Regex("[\\\\/:*?\"<>|]"), "_")
@@ -80,6 +82,7 @@ object Exporter {
             }
             return null
         } finally {
+            AudioImport.progress.set(-1)
             renderer.close()
         }
     }
@@ -87,7 +90,7 @@ object Exporter {
     private fun writeWav(out: OutputStream, renderer: MixRenderer) {
         val total = renderer.totalFrames
         out.write(wavHeader(total * 4L))
-        val chunkFrames = 8192
+        val chunkFrames = 16384
         val shorts = ShortArray(chunkFrames * 2)
         val bytes = ByteArray(chunkFrames * 4)
         var position = 0L
@@ -97,6 +100,7 @@ object Exporter {
             ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(shorts, 0, n * 2)
             out.write(bytes, 0, n * 4)
             position += n
+            AudioImport.progress.set((position * 100L / total).toInt().coerceIn(0, 99))
         }
         out.flush()
     }
@@ -129,19 +133,15 @@ object Exporter {
             FileOutputStream(temp).use { fos ->
                 val writer = PcmWriter(fos)
                 val resampler = StreamResampler(MixRenderer.RATE, outRate)
-                val shorts = ShortArray(4096 * 2)
+                val shorts = ShortArray(16384 * 2)
                 val total = renderer.totalFrames
                 var pos = 0L
                 while (pos < total) {
-                    val n = minOf(4096L, total - pos).toInt()
+                    val n = minOf(16384L, total - pos).toInt()
                     renderer.render(pos, n, shorts)
-                    for (i in 0 until n) {
-                        resampler.feed(shorts[i * 2].toInt(), shorts[i * 2 + 1].toInt()) { l, r ->
-                            writer.write16(l)
-                            writer.write16(r)
-                        }
-                    }
+                    resampler.process(shorts, n, writer)
                     pos += n
+                    AudioImport.progress.set((pos * 60L / total).toInt().coerceIn(0, 60))
                 }
                 writer.flush()
             }
@@ -163,46 +163,55 @@ object Exporter {
                 var fed = 0L
                 var inputDone = false
                 var outputDone = false
+                val totalOut = renderer.totalFrames * outRate / MixRenderer.RATE + 1
                 FileInputStream(temp).use { input ->
                     while (!outputDone) {
-                        if (!inputDone) {
-                            val inIdx = codec.dequeueInputBuffer(10_000)
-                            if (inIdx >= 0) {
-                                val buf = codec.getInputBuffer(inIdx)
-                                if (buf != null) {
-                                    buf.clear()
-                                    val want = (minOf(buf.capacity(), chunk.size) / 4) * 4
-                                    var n = if (want > 0) input.read(chunk, 0, want) else -1
-                                    if (n > 0) n -= n % 4
-                                    val pts = fed * 1_000_000L / outRate
-                                    if (n <= 0) {
-                                        codec.queueInputBuffer(
-                                            inIdx, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM
-                                        )
-                                        inputDone = true
-                                    } else {
-                                        buf.put(chunk, 0, n)
-                                        codec.queueInputBuffer(inIdx, 0, n, pts, 0)
-                                        fed += n / 4
-                                    }
-                                }
+                        // Alle freien Eingabepuffer sofort füllen
+                        while (!inputDone) {
+                            val inIdx = codec.dequeueInputBuffer(0)
+                            if (inIdx < 0) break
+                            val buf = codec.getInputBuffer(inIdx) ?: break
+                            buf.clear()
+                            val want = (minOf(buf.capacity(), chunk.size) / 4) * 4
+                            var n = if (want > 0) input.read(chunk, 0, want) else -1
+                            if (n > 0) n -= n % 4
+                            val pts = fed * 1_000_000L / outRate
+                            if (n <= 0) {
+                                codec.queueInputBuffer(inIdx, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                buf.put(chunk, 0, n)
+                                codec.queueInputBuffer(inIdx, 0, n, pts, 0)
+                                fed += n / 4
                             }
                         }
-                        val outIdx = codec.dequeueOutputBuffer(info, 10_000)
-                        if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                            trackIndex = mux.addTrack(codec.outputFormat)
-                            mux.start()
-                            started = true
-                        } else if (outIdx >= 0) {
-                            val ob = codec.getOutputBuffer(outIdx)
-                            if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0
-                            if (ob != null && info.size > 0 && started) {
-                                ob.position(info.offset)
-                                ob.limit(info.offset + info.size)
-                                mux.writeSampleData(trackIndex, ob, info)
+                        AudioImport.progress.set((60L + fed * 39L / totalOut).toInt().coerceIn(60, 99))
+
+                        // Alles Fertige abholen
+                        var wait = 5_000L
+                        while (true) {
+                            val outIdx = codec.dequeueOutputBuffer(info, wait)
+                            wait = 0L
+                            if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                                trackIndex = mux.addTrack(codec.outputFormat)
+                                mux.start()
+                                started = true
+                            } else if (outIdx >= 0) {
+                                val ob = codec.getOutputBuffer(outIdx)
+                                if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0
+                                if (ob != null && info.size > 0 && started) {
+                                    ob.position(info.offset)
+                                    ob.limit(info.offset + info.size)
+                                    mux.writeSampleData(trackIndex, ob, info)
+                                }
+                                codec.releaseOutputBuffer(outIdx, false)
+                                if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                                    outputDone = true
+                                    break
+                                }
+                            } else if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                                break
                             }
-                            codec.releaseOutputBuffer(outIdx, false)
-                            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true
                         }
                     }
                 }
