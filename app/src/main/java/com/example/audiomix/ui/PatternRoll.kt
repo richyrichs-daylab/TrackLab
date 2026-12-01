@@ -2,6 +2,7 @@ package com.example.audiomix.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -130,7 +132,11 @@ fun PatternRoll(
     val cellBars = 1.0 / (depth * clip.stretch)
     val groupSize = maxOf(1, depth / 4)
     val hScroll = rememberScrollState()
-    val vScroll = rememberScrollState()
+    // Synth startet beim mittleren Bereich: die 10 höchsten Töne liegen darüber
+    val startScroll = with(LocalDensity.current) {
+        if (type == TrackType.SYNTH) (10 * LANE_H_DP).dp.roundToPx() else 0
+    }
+    val vScroll = remember(type) { ScrollState(startScroll) }
     val latestToggle = rememberUpdatedState(onToggle)
 
     val activeColor = if (muted) Color(0xFFBDBDBD) else Color(0xFFE8607A)
