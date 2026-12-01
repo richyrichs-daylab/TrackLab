@@ -90,6 +90,10 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     repo.rename(id, newName)
                     reload()
                 },
+                onCopy = { id ->
+                    repo.copy(id)
+                    reload()
+                },
                 onDelete = { id ->
                     repo.delete(id)
                     reload()
