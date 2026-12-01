@@ -574,7 +574,7 @@ fun Timeline(
                                         if (hx + tw < 0f || hx > w) continue
                                         drawRect(
                                             tickColor,
-                                            Offset(hx, top + 8.dp.toPx() + lane * bandH + bandH * 0.15f),
+                                            Offset(hx, top + 8.dp.toPx() + Sounds.rowOfLane(t.type, lane) * bandH + bandH * 0.15f),
                                             Size(tw, bandH * 0.7f),
                                             alpha = fade
                                         )
