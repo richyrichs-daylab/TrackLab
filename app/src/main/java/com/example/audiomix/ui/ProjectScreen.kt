@@ -530,6 +530,7 @@ fun ProjectScreen(
                 val startBar = editor.cursorBar
                 player.start(renderer, (startBar * renderer.framesPerBar).toLong())
                 var lastSet = startBar
+                val endBarNow = editor.endBar()
                 while (true) {
                     withFrameNanos { }
                     if (editor.cursorBar != lastSet) {
@@ -538,12 +539,12 @@ fun ProjectScreen(
                     }
                     val newBar = minOf(
                         startBar + player.playedFrames() / renderer.framesPerBar,
-                        editor.endBar()
+                        endBarNow
                     )
                     editor.cursorBar = newBar
                     lastSet = newBar
                     if (player.finished) {
-                        editor.cursorBar = editor.endBar()
+                        editor.cursorBar = endBarNow
                         playing = false
                         return@LaunchedEffect
                     }
