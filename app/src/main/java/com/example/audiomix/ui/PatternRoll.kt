@@ -3,7 +3,9 @@ package com.example.audiomix.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -23,7 +25,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,14 +51,31 @@ import com.example.audiomix.data.CELL_BASE
 import com.example.audiomix.data.Clip
 import com.example.audiomix.data.Sounds
 import com.example.audiomix.data.TrackType
-import com.example.audiomix.data.patternCells
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val CELL_W_DP = 34
 private const val CELL_GAP_DP = 4
 private const val LANE_H_DP = 52
 private const val HEADER_H_DP = 28
 private const val LABEL_W_DP = 160
+private val DEPTHS = intArrayOf(1, 2, 4, 8, 16, 32)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DepthChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalAppColors.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(colors.onBackground.copy(alpha = 0.12f))
+            .combinedClickable(onClick = onClick, onLongClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = label, color = colors.onBackground, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 private val EFFECT_ICONS = intArrayOf(
     R.drawable.ic_drum,
@@ -74,7 +97,7 @@ private fun laneIcon(type: TrackType, lane: Int): Int =
     }
 
 /**
- * Die Musikrolle: 16 Felder pro Takt, gesetzte Felder sind pink.
+ * Die Musikrolle: wählbare Takttiefe (1 bis 1/32), gesetzte Felder sind pink.
  * Zeigt genau so viele Felder, wie der Block lang ist.
  */
 @Composable
@@ -85,14 +108,23 @@ fun PatternRoll(
     instrument: Int = 0,
     onInstrument: (Int) -> Unit = {},
     onToggle: (lane: Int, cell: Int) -> Unit,
+    overviewDivision: Int = 16,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppColors.current
     val measurer = rememberTextMeasurer()
     val names = Sounds.laneNames(type, instrument)
     val laneCount = names.size
-    val cells = patternCells(clip.lengthBar, clip.stretch)
-    val cellBars = 1.0 / (16.0 * clip.stretch)
+    var depth by remember { mutableStateOf(overviewDivision.coerceIn(1, 32)) }
+    fun nextDepth() {
+        val i = DEPTHS.indexOf(depth)
+        depth = DEPTHS[if (i < 0) 0 else (i + 1) % DEPTHS.size]
+    }
+    val depthLabel = if (depth == 1) "1" else "1/$depth"
+    val step = 32 / depth
+    val cells = maxOf(1, (clip.lengthBar * depth * clip.stretch).roundToInt())
+    val cellBars = 1.0 / (depth * clip.stretch)
+    val groupSize = maxOf(1, depth / 4)
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
     val latestToggle = rememberUpdatedState(onToggle)
@@ -116,6 +148,7 @@ fun PatternRoll(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                DepthChip(depthLabel, onClick = { nextDepth() })
                 Sounds.INSTRUMENTS.forEachIndexed { i, label ->
                     val sel = i == instrument
                     Box(
@@ -145,7 +178,13 @@ fun PatternRoll(
             Row {
                 // Symbol und Name der Tonzeilen
                 Column(Modifier.width(LABEL_W_DP.dp)) {
-                    Spacer(Modifier.height(HEADER_H_DP.dp))
+                    if (type == TrackType.SYNTH) {
+                        Spacer(Modifier.height(HEADER_H_DP.dp))
+                    } else {
+                        Box(Modifier.height(HEADER_H_DP.dp).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
+                            DepthChip(depthLabel, onClick = { nextDepth() })
+                        }
+                    }
                     names.forEachIndexed { lane, name ->
                         Row(
                             modifier = Modifier.height(LANE_H_DP.dp).padding(start = 10.dp),
@@ -180,7 +219,7 @@ fun PatternRoll(
                         modifier = Modifier
                             .width(totalWidth)
                             .height(canvasHeight)
-                            .pointerInput(cells, laneCount) {
+                            .pointerInput(cells, laneCount, depth) {
                                 detectTapGestures { off ->
                                     val cw = (CELL_W_DP + CELL_GAP_DP).dp.toPx()
                                     val headerH = HEADER_H_DP.dp.toPx()
@@ -189,7 +228,7 @@ fun PatternRoll(
                                         val lane = ((off.y - headerH) / laneH).toInt()
                                         val cell = (off.x / cw).toInt()
                                         if (lane in 0 until laneCount && cell in 0 until cells) {
-                                            latestToggle.value(lane, cell)
+                                            latestToggle.value(lane, cell * step)
                                         }
                                     }
                                 }
@@ -217,10 +256,10 @@ fun PatternRoll(
                         for (lane in 0 until laneCount) {
                             val y = headerH + lane * laneH + 3.dp.toPx()
                             for (cell in 0 until cells) {
-                                val on = (lane * CELL_BASE + cell) in clip.pattern
+                                val on = (lane * CELL_BASE + cell * step) in clip.pattern
                                 val color = when {
                                     on -> activeColor
-                                    (cell / 4) % 2 == 0 -> lightCell
+                                    (cell / groupSize) % 2 == 0 -> lightCell
                                     else -> darkCell
                                 }
                                 drawRoundRect(
