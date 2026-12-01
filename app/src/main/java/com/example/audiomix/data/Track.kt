@@ -14,9 +14,9 @@ enum class TrackType { AUDIO, EFFECT, SYNTH }
 /** Felder der Musikrolle werden als Tonzeile * CELL_BASE + Feldnummer gespeichert. */
 const val CELL_BASE = 100000
 
-/** So viele Felder hat die Musikrolle eines Blocks (16 pro Takt, bei gedehnten Blöcken entsprechend). */
+/** So viele Felder hat die Musikrolle eines Blocks (32 pro Takt, bei gedehnten Blöcken entsprechend). */
 fun patternCells(lengthBar: Double, stretch: Double): Int =
-    maxOf(1, (lengthBar * 16.0 * stretch).roundToInt())
+    maxOf(1, (lengthBar * 32.0 * stretch).roundToInt())
 
 /** Alte Synth-Projekte hatten 4 Töne (C5, G5, C3, G3); das sind jetzt diese Zeilen der 20 Töne. */
 private val OLD_SYNTH_LANES = intArrayOf(5, 1, 19, 15)
@@ -118,6 +118,7 @@ data class Clip(
         put("fadeOut", fadeOut)
         put("patternV", 2)
         put("instrument", instrument)
+        put("patternRes", 32)
         put("pattern", JSONArray().apply { pattern.sorted().forEach { put(it) } })
         if (sourceFile != null) put("sourceFile", sourceFile)
     }
@@ -146,16 +147,19 @@ data class Clip(
             val array = o.optJSONArray("pattern")
             if (array != null) {
                 val remap = remapSynth && !o.has("patternV")
+                val old16 = !o.has("patternRes")
                 for (i in 0 until array.length()) {
-                    val code = array.getInt(i)
-                    pattern.add(if (remap) remapSynthCode(code) else code)
+                    var code = array.getInt(i)
+                    if (remap) code = remapSynthCode(code)
+                    if (old16) code = (code / CELL_BASE) * CELL_BASE + (code % CELL_BASE) * 2
+                    pattern.add(code)
                 }
             } else if (legacyLane >= 0) {
                 val cells = patternCells(length, stretch)
-                var k = if (legacyLane == 1) 2 else 0
+                var k = if (legacyLane == 1) 4 else 0
                 while (k < cells) {
                     pattern.add(legacyLane * CELL_BASE + k)
-                    k += 4
+                    k += 8
                 }
             }
 
