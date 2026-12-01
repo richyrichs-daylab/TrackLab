@@ -12,6 +12,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -793,6 +794,7 @@ fun ProjectScreen(
                         clip = patternBlock.second,
                         muted = patternBlock.first.muted || patternBlock.second.muted,
                         instrument = patternBlock.second.instrument,
+                        overviewDivision = division,
                         onInstrument = { inst ->
                             editor.setClipInstrument(patternBlock.first.id, patternBlock.second.id, inst)
                             SoundPreview.play(Sounds.lane(patternBlock.first.type, 5, inst))
@@ -945,14 +947,15 @@ fun ProjectScreen(
                         }
                 ) {
                     if (selectedRows.isNotEmpty()) {
-                        Text(
-                            text = "🗑️",
-                            fontSize = 44.sp,
+                        Image(
+                            painter = painterResource(R.drawable.ic_trash),
+                            contentDescription = "Löschen",
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
                                 .padding(start = 24.dp)
                                 .clickable { editor.deleteSelection() }
                                 .padding(8.dp)
+                                .size(44.dp)
                         )
                         val allMuted = selectedRows.all { it.value.muted }
                         Box(
