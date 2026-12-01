@@ -86,7 +86,11 @@ private val EFFECT_ICONS = intArrayOf(
     R.drawable.ic_snap,
     R.drawable.ic_pen,
     R.drawable.ic_krach,
-    R.drawable.ic_zap
+    R.drawable.ic_zap,
+    R.drawable.ic_drum,
+    R.drawable.ic_drum,
+    R.drawable.ic_drum,
+    R.drawable.ic_drum
 )
 
 private fun laneIcon(type: TrackType, lane: Int): Int =
@@ -185,7 +189,9 @@ fun PatternRoll(
                             DepthChip(depthLabel, onClick = { nextDepth() })
                         }
                     }
-                    names.forEachIndexed { lane, name ->
+                    for (row in 0 until laneCount) {
+                        val lane = Sounds.laneAtRow(type, row)
+                        val name = names[lane]
                         Row(
                             modifier = Modifier.height(LANE_H_DP.dp).padding(start = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -225,10 +231,10 @@ fun PatternRoll(
                                     val headerH = HEADER_H_DP.dp.toPx()
                                     val laneH = LANE_H_DP.dp.toPx()
                                     if (off.y >= headerH) {
-                                        val lane = ((off.y - headerH) / laneH).toInt()
+                                        val row = ((off.y - headerH) / laneH).toInt()
                                         val cell = (off.x / cw).toInt()
-                                        if (lane in 0 until laneCount && cell in 0 until cells) {
-                                            latestToggle.value(lane, cell * step)
+                                        if (row in 0 until laneCount && cell in 0 until cells) {
+                                            latestToggle.value(Sounds.laneAtRow(type, row), cell * step)
                                         }
                                     }
                                 }
@@ -253,8 +259,9 @@ fun PatternRoll(
                         }
 
                         // Felder
-                        for (lane in 0 until laneCount) {
-                            val y = headerH + lane * laneH + 3.dp.toPx()
+                        for (row in 0 until laneCount) {
+                            val lane = Sounds.laneAtRow(type, row)
+                            val y = headerH + row * laneH + 3.dp.toPx()
                             for (cell in 0 until cells) {
                                 val on = (lane * CELL_BASE + cell * step) in clip.pattern
                                 val color = when {
