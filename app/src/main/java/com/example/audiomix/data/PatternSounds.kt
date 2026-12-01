@@ -3,6 +3,8 @@ package com.example.audiomix.data
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.pow
 
 /** Die Klänge der Tonzeilen von Effekt und Synth. */
@@ -14,7 +16,7 @@ object Sounds {
 
     private val effectSet: Array<ShortArray> by lazy {
         arrayOf(
-            DrumSound.hit(RATE),
+            drum(1),
             DrumSound.hihat(RATE),
             FxSound.hihat2(RATE),
             FxSound.knaller(RATE),
@@ -22,8 +24,43 @@ object Sounds {
             FxSound.snap(RATE),
             FxSound.pen(RATE),
             FxSound.krach(RATE),
-            FxSound.zap(RATE)
+            FxSound.zap(RATE),
+            // Neue Zeilen immer hinten anhängen, sonst verrutschen gespeicherte Muster
+            drum(2),
+            drum(3),
+            drum(4),
+            drum(5)
         )
+    }
+
+    /** Reihenfolge der Effekt-Zeilen auf dem Bildschirm: alle Trommeln zuerst. */
+    private val effectOrder = intArrayOf(0, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)
+
+    /** Tonzeile, die in der Bildschirm-Reihe [row] angezeigt wird. */
+    fun laneAtRow(type: TrackType, row: Int): Int =
+        if (type == TrackType.SYNTH) row else effectOrder[row]
+
+    /** Bildschirm-Reihe der Tonzeile [lane]. */
+    fun rowOfLane(type: TrackType, lane: Int): Int =
+        if (type == TrackType.SYNTH) lane else effectOrder.indexOf(lane)
+
+    /** Lädt eine Aufnahme aus resources/sounds (16 Bit, Mono, 44,1 kHz). */
+    private fun drum(number: Int): ShortArray {
+        val bytes = Sounds::class.java.getResourceAsStream("/sounds/trommel$number.wav")
+            ?.use { it.readBytes() }
+            // Datei fehlt: alter künstlicher Klang statt Absturz
+            ?: return DrumSound.hit(RATE)
+        val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        var pos = 12
+        while (pos + 8 <= bytes.size) {
+            val size = data.getInt(pos + 4)
+            if (String(bytes, pos, 4, Charsets.US_ASCII) == "data") {
+                val count = minOf(size, bytes.size - pos - 8) / 2
+                return ShortArray(count) { data.getShort(pos + 8 + it * 2) }
+            }
+            pos += 8 + size + (size and 1)
+        }
+        return DrumSound.hit(RATE)
     }
 
     private fun hz(midi: Int): Double = 440.0 * 2.0.pow((midi - 69) / 12.0)
@@ -59,7 +96,7 @@ object Sounds {
         return s[lane.coerceIn(0, s.size - 1)]
     }
 
-    fun laneCount(type: TrackType): Int = if (type == TrackType.SYNTH) synthMidi.size else 9
+    fun laneCount(type: TrackType): Int = if (type == TrackType.SYNTH) synthMidi.size else effectOrder.size
 
     private fun noteName(midi: Int): String {
         val names = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H")
@@ -71,8 +108,9 @@ object Sounds {
             synthMidi.map { noteName(if (instrument == 2) it - 12 else it) }
         } else {
             listOf(
-                "Trommel", "Hitsch", "Hitsch 2", "Knaller", "Händeklatschen",
-                "Fingerschnipsen", "Pen click", "Krach", "zzzzz"
+                "Trommel 1", "Hitsch", "Hitsch 2", "Knaller", "Händeklatschen",
+                "Fingerschnipsen", "Pen click", "Krach", "zzzzz",
+                "Trommel 2", "Trommel 3", "Trommel 4", "Trommel 5"
             )
         }
 }
