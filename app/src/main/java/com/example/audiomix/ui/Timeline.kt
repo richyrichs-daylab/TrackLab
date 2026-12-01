@@ -692,9 +692,15 @@ fun Timeline(
                         drawText(label, topLeft = Offset(x + 4.dp.toPx(), handleH + 3.dp.toPx()))
                     }
                 }
+            }
 
+            // Cursor in eigener Ebene: Beim Abspielen wird nur er neu gezeichnet, nicht die ganze Zeitleiste
+            Canvas(Modifier.fillMaxSize()) {
                 // ---- Vertikalcursor mit Ziehgriff ----
-                val cx = (editor.cursorBar * barPx - scroll).toFloat()
+                val w = size.width
+                val h = size.height
+                val handleH = HANDLE_DP.dp.toPx()
+                val cx = (editor.cursorBar * state.barPx - state.scrollPx).toFloat()
                 if (cx >= -20.dp.toPx() && cx <= w + 20.dp.toPx()) {
                     val gradient = Brush.verticalGradient(
                         listOf(Color(0xFFF0E0E0), Color(0xFFE8607A), Color(0xFF8E2C75), Color(0xFF2A1A2E)),
