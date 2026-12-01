@@ -49,4 +49,18 @@ class ProjectRepository(context: Context) {
         val name = newName.trim().ifBlank { project.name }
         save(project.copy(name = name, lastModified = System.currentTimeMillis()))
     }
+
+    /** Kopiert ein Projekt samt Audiodateien. */
+    fun copy(id: String): Project? {
+        val src = get(id) ?: return null
+        val names = loadAll().map { it.name }.toSet()
+        var name = "${src.name} Kopie"
+        var n = 2
+        while (name in names) name = "${src.name} Kopie ${n++}"
+        val newId = UUID.randomUUID().toString()
+        val copy = src.copy(id = newId, name = name, lastModified = System.currentTimeMillis())
+        File(root, "audio/$id").takeIf { it.exists() }?.copyRecursively(File(root, "audio/$newId"), true)
+        save(copy)
+        return copy
+    }
 }
