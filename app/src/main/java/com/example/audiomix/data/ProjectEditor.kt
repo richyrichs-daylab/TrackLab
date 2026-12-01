@@ -363,7 +363,7 @@ class ProjectEditor(
         val target = tiles.firstOrNull { cursor > it.startBar + 1e-6 && cursor < it.endBar - 1e-6 }
             ?: return "Der Cursor muss im ausgewählten Block stehen"
 
-        val k = ((cursor - target.startBar) * 16.0 * target.stretch).roundToInt()
+        val k = ((cursor - target.startBar) * 32.0 * target.stretch).roundToInt()
         val (leftPattern, rightPattern) = splitPattern(target.pattern, k)
         val left = target.copy(lengthBar = cursor - target.startBar, pattern = leftPattern, fadeOut = 0.0)
         val right = target.copy(
@@ -610,7 +610,7 @@ class ProjectEditor(
                     val rightPattern = if (c.pattern.isEmpty()) {
                         c.pattern
                     } else {
-                        splitPattern(c.pattern, (cut * 16.0 * c.stretch).roundToInt()).second
+                        splitPattern(c.pattern, (cut * 32.0 * c.stretch).roundToInt()).second
                     }
                     result.add(
                         c.copy(
