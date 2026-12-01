@@ -11,8 +11,23 @@ import kotlin.math.pow
 object Sounds {
     const val RATE = 44100
 
-    /** Synth: 20 Töne von oben (A5) nach unten (C3), als MIDI-Nummern. */
-    private val synthMidi = intArrayOf(81, 79, 77, 76, 74, 72, 71, 69, 67, 65, 64, 62, 60, 59, 57, 55, 53, 52, 50, 48)
+    /**
+     * Synth: 40 Töne als MIDI-Nummern. Die Stelle in der Liste ist die gespeicherte Tonzeile,
+     * deshalb stehen neue Töne immer hinten.
+     */
+    private val synthMidi = intArrayOf(
+        // Zeilen 0 bis 19: A5 bis C3
+        81, 79, 77, 76, 74, 72, 71, 69, 67, 65, 64, 62, 60, 59, 57, 55, 53, 52, 50, 48,
+        // Zeilen 20 bis 29: darüber (D7 bis H5)
+        98, 96, 95, 93, 91, 89, 88, 86, 84, 83,
+        // Zeilen 30 bis 39: darunter (H2 bis G1)
+        47, 45, 43, 41, 40, 38, 36, 35, 33, 31
+    )
+
+    /** Reihenfolge der Tonzeilen auf dem Bildschirm: von hoch nach tief. */
+    private val synthOrder: IntArray by lazy {
+        synthMidi.indices.sortedByDescending { synthMidi[it] }.toIntArray()
+    }
 
     private val effectSet: Array<ShortArray> by lazy {
         arrayOf(
@@ -38,11 +53,11 @@ object Sounds {
 
     /** Tonzeile, die in der Bildschirm-Reihe [row] angezeigt wird. */
     fun laneAtRow(type: TrackType, row: Int): Int =
-        if (type == TrackType.SYNTH) row else effectOrder[row]
+        if (type == TrackType.SYNTH) synthOrder[row] else effectOrder[row]
 
     /** Bildschirm-Reihe der Tonzeile [lane]. */
     fun rowOfLane(type: TrackType, lane: Int): Int =
-        if (type == TrackType.SYNTH) lane else effectOrder.indexOf(lane)
+        if (type == TrackType.SYNTH) synthOrder.indexOf(lane) else effectOrder.indexOf(lane)
 
     /** Lädt eine Aufnahme aus resources/sounds (16 Bit, Mono, 44,1 kHz). */
     private fun drum(number: Int): ShortArray {
