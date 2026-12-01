@@ -401,20 +401,52 @@ class MixRenderer(
         return true
     }
 
+    private var pool: java.util.concurrent.ExecutorService? = null
+
+    /** Für den Export: Musikzeilen gleichzeitig auf mehreren Kernen rechnen (Ergebnis bleibt exakt gleich). */
+    fun enableParallel() {
+        if (lanes.size < 2 || pool != null) return
+        val cores = Runtime.getRuntime().availableProcessors()
+        val threads = minOf(lanes.size, maxOf(2, cores))
+        pool = java.util.concurrent.Executors.newFixedThreadPool(threads)
+    }
+
+    private fun renderLane(lane: Lane, startFrame: Long, count: Int, acc: IntArray) {
+        val endFrame = startFrame + count
+        val target = if (lane.hasFx) IntArray(count * 2) else acc
+        val gain = lane.track.volume
+        for (clip in lane.clips) {
+            when (lane.track.type) {
+                TrackType.AUDIO -> mixAudio(lane.track, clip, gain, startFrame, endFrame, target)
+                TrackType.EFFECT, TrackType.SYNTH ->
+                    mixPattern(clip, Sounds.set(lane.track.type, clip.instrument), gain, startFrame, endFrame, target)
+            }
+        }
+        if (lane.hasFx) applyFx(lane, startFrame, count, target, acc)
+    }
+
     fun render(startFrame: Long, count: Int, out: ShortArray) {
         val acc = IntArray(count * 2)
-        val endFrame = startFrame + count
-        for (lane in lanes) {
-            val target = if (lane.hasFx) IntArray(count * 2) else acc
-            val gain = lane.track.volume
-            for (clip in lane.clips) {
-                when (lane.track.type) {
-                    TrackType.AUDIO -> mixAudio(lane.track, clip, gain, startFrame, endFrame, target)
-                    TrackType.EFFECT, TrackType.SYNTH ->
-                        mixPattern(clip, Sounds.set(lane.track.type, clip.instrument), gain, startFrame, endFrame, target)
-                }
+        val exec = pool
+        if (exec != null && lanes.size > 1) {
+            // Jede Zeile hat ihren eigenen Zustand (Filter, Echo, Hall) und rechnet für sich; die Summe ist exakt gleich
+            val outs = arrayOfNulls<IntArray>(lanes.size)
+            val futures = ArrayList<java.util.concurrent.Future<*>>(lanes.size)
+            for (i in lanes.indices) {
+                val lane = lanes[i]
+                futures.add(exec.submit {
+                    val own = IntArray(count * 2)
+                    renderLane(lane, startFrame, count, own)
+                    outs[i] = own
+                })
             }
-            if (lane.hasFx) applyFx(lane, startFrame, count, target, acc)
+            for (f in futures) f.get()
+            for (o in outs) {
+                if (o == null) continue
+                for (i in 0 until count * 2) acc[i] += o[i]
+            }
+        } else {
+            for (lane in lanes) renderLane(lane, startFrame, count, acc)
         }
         for (i in 0 until count * 2) {
             out[i] = acc[i].coerceIn(-32768, 32767).toShort()
@@ -422,6 +454,8 @@ class MixRenderer(
     }
 
     fun close() {
+        pool?.shutdown()
+        pool = null
         for (file in pcmFiles.values) {
             try {
                 file.close()
@@ -592,11 +626,13 @@ class MixRenderer(
         val bytes = ByteArray(n * 4)
         var read = 0
         try {
-            file.seek(sourceFrame * 4L)
-            while (read < bytes.size) {
-                val r = file.read(bytes, read, bytes.size - read)
-                if (r < 0) break
-                read += r
+            synchronized(file) {
+                file.seek(sourceFrame * 4L)
+                while (read < bytes.size) {
+                    val r = file.read(bytes, read, bytes.size - read)
+                    if (r < 0) break
+                    read += r
+                }
             }
         } catch (e: Exception) {
             return
