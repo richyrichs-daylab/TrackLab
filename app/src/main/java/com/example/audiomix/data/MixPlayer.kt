@@ -2,6 +2,7 @@ package com.example.audiomix.data
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.os.Process
 import kotlinx.coroutines.CoroutineScope
@@ -21,8 +22,9 @@ class MixPlayer {
     private var scope: CoroutineScope? = null
     private var executor: ExecutorService? = null
 
-    @Volatile
-    private var writtenFrames = 0L
+    private val timestamp = AudioTimestamp()
+    private var lastHeard = 0L
+    private var startNanos = 0L
 
     /** Wird true, sobald alles bis zum Ende abgespielt wurde. */
     @Volatile
@@ -32,7 +34,8 @@ class MixPlayer {
     fun start(renderer: MixRenderer, startFrame: Long) {
         stop()
         finished = false
-        writtenFrames = 0L
+        lastHeard = 0L
+        startNanos = System.nanoTime()
 
         val rate = MixRenderer.RATE
         val minBuffer = AudioTrack.getMinBufferSize(
@@ -95,14 +98,20 @@ class MixPlayer {
                         if (written == 0) delay(5)
                     }
                     position += n
-                    writtenFrames = position - startFrame
                 }
 
-                // Warten, bis alles wirklich abgespielt wurde
-                var waited = 0
-                while (isActive && audioTrack.playbackHeadPosition < writtenFrames && waited < 1000) {
-                    delay(10)
-                    waited++
+                // Stille nachschieben, bis alles hörbar war. Ohne das startet
+                // Android bei sehr kurzem Audio (Puffer nie voll) gar nicht.
+                val contentFrames = maxOf(0L, total - startFrame)
+                buffer.fill(0)
+                val deadline = System.nanoTime() +
+                    (contentFrames * 1_000_000_000L / rate) + 5_000_000_000L
+                while (isActive && playedFrames() < contentFrames && System.nanoTime() < deadline) {
+                    val written = audioTrack.write(
+                        buffer, 0, buffer.size, AudioTrack.WRITE_NON_BLOCKING
+                    )
+                    if (written < 0) break
+                    if (written == 0) delay(5)
                 }
                 if (isActive) finished = true
             } catch (e: Exception) {
@@ -111,16 +120,34 @@ class MixPlayer {
         }
     }
 
-    /** Wie viele Frames seit dem Start tatsächlich zu hören waren. */
+    /**
+     * Wie viele Frames seit dem Start tatsächlich zu hören waren.
+     * Der Zeitstempel berücksichtigt die Verzögerung bis zum Lautsprecher bzw. Kopfhörer.
+     */
+    @Synchronized
     fun playedFrames(): Long {
         val t = track ?: return 0L
         return try {
-            t.playbackHeadPosition.toLong()
+            val head = t.playbackHeadPosition.toLong()
+            val now = System.nanoTime()
+            val heard = if (t.getTimestamp(timestamp) && timestamp.framePosition > 0L) {
+                timestamp.framePosition +
+                    (now - timestamp.nanoTime) * MixRenderer.RATE / 1_000_000_000L
+            } else if (now - startNanos > 1_000_000_000L) {
+                // Gerät liefert keinen Zeitstempel
+                head
+            } else {
+                0L
+            }
+            // Nie rückwärts und nie weiter als schon verarbeitet
+            lastHeard = maxOf(lastHeard, minOf(heard, head))
+            lastHeard
         } catch (e: Exception) {
-            0L
+            lastHeard
         }
     }
 
+    @Synchronized
     fun stop() {
         scope?.cancel()
         scope = null
