@@ -1,7 +1,12 @@
 package com.example.audiomix.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import com.example.audiomix.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +58,7 @@ fun StartScreen(
     onNewProject: () -> Unit,
     onOpenProject: (String) -> Unit,
     onRename: (String, String) -> Unit,
+    onCopy: (String) -> Unit,
     onDelete: (String) -> Unit,
     onExport: (String) -> Unit,
     onOpenSettings: () -> Unit
@@ -60,6 +66,7 @@ fun StartScreen(
     val colors = LocalAppColors.current
     var editingId by remember { mutableStateOf<String?>(null) }
     var deleteCandidate by remember { mutableStateOf<Project?>(null) }
+    var copyCandidate by remember { mutableStateOf<Project?>(null) }
 
     Box(
         modifier = Modifier
@@ -113,6 +120,7 @@ fun StartScreen(
                                 editingId = null
                                 onRename(project.id, newName)
                             },
+                            onCopyClick = { copyCandidate = project },
                             onDeleteClick = { deleteCandidate = project },
                             onExportClick = { onExport(project.id) }
                         )
@@ -125,6 +133,24 @@ fun StartScreen(
                 )
             }
         }
+    }
+
+    copyCandidate?.let { project ->
+        AlertDialog(
+            onDismissRequest = { copyCandidate = null },
+            title = { Text("Projekt kopieren?") },
+            text = { Text("„${project.name}“ wird kopiert.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    copyCandidate = null
+                    editingId = null
+                    onCopy(project.id)
+                }) { Text("Kopieren") }
+            },
+            dismissButton = {
+                TextButton(onClick = { copyCandidate = null }) { Text("Abbrechen") }
+            }
+        )
     }
 
     deleteCandidate?.let { project ->
@@ -155,6 +181,7 @@ private fun ProjectCard(
     onOpen: () -> Unit,
     onStartEdit: () -> Unit,
     onCommit: (String) -> Unit,
+    onCopyClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onExportClick: () -> Unit
 ) {
@@ -187,10 +214,17 @@ private fun ProjectCard(
                 keyboardActions = KeyboardActions(onDone = { onCommit(text.text) }),
                 modifier = Modifier.weight(1f).focusRequester(focus)
             )
-            Text(
-                text = "🗑️",
-                fontSize = 28.sp,
-                modifier = Modifier.clickable(onClick = onDeleteClick).padding(6.dp)
+            Image(
+                painter = painterResource(R.drawable.ic_copy),
+                contentDescription = "Kopieren",
+                colorFilter = ColorFilter.tint(colors.cardText),
+                modifier = Modifier.clickable(onClick = onCopyClick).padding(6.dp).size(28.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Image(
+                painter = painterResource(R.drawable.ic_trash),
+                contentDescription = "Löschen",
+                modifier = Modifier.clickable(onClick = onDeleteClick).padding(6.dp).size(28.dp)
             )
             Spacer(Modifier.width(4.dp))
             Text(
