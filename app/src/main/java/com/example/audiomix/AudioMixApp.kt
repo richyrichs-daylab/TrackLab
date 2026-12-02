@@ -28,6 +28,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     val scope = rememberCoroutineScope()
 
     var darkMode by remember { mutableStateOf(settings.darkMode) }
+    var design by remember { mutableStateOf(settings.design) }
     var exportFormat by remember { mutableStateOf(settings.exportFormat) }
     var screen by rememberSaveable { mutableStateOf("start") }
     var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -53,6 +54,11 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     darkMode = it
                     settings.darkMode = it
                 },
+                design = design,
+                onDesignChange = {
+                    design = it
+                    settings.design = it
+                },
                 onBackupRestored = { reload() },
                 onClose = {
                     reload()
@@ -75,6 +81,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
             )
 
             else -> StartScreen(
+                design = design,
                 projects = projects,
                 onNewProject = {
                     val project = repo.create()
