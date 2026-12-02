@@ -12,6 +12,12 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("darkMode", value).apply()
         }
 
+    var design: String
+        get() = prefs.getString("design", "beta") ?: "beta"
+        set(value) {
+            prefs.edit().putString("design", value).apply()
+        }
+
     var exportFormat: ExportFormat
         get() = try {
             ExportFormat.valueOf(prefs.getString("exportFormat", "WAV") ?: "WAV")
