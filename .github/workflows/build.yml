@@ -37,6 +37,15 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Schriften laden
+        run: |
+          mkdir -p app/src/main/res/font
+          B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -fsSL "$B/fredoka/Fredoka%5Bwdth%2Cwght%5D.ttf" -o app/src/main/res/font/fredoka.ttf || true
+          curl -fsSL "$B/russoone/RussoOne-Regular.ttf" -o app/src/main/res/font/russoone.ttf || true
+          curl -fsSL "$B/spacemono/SpaceMono-Regular.ttf" -o app/src/main/res/font/spacemono.ttf || true
+          for f in app/src/main/res/font/*.ttf; do [ -s "$f" ] || rm -f "$f"; done
+
       - name: APK erstellen
         run: gradle assembleDebug
 
