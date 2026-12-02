@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +30,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audiomix.data.Backup
@@ -38,6 +41,8 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
+    design: String,
+    onDesignChange: (String) -> Unit,
     darkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
     onBackupRestored: () -> Unit,
@@ -46,6 +51,7 @@ fun SettingsScreen(
     val colors = LocalAppColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val russo = remember { DesignFonts.family(context, "russoone") }
 
     val headingStyle = TextStyle(
         brush = Brush.horizontalGradient(
@@ -171,5 +177,31 @@ fun SettingsScreen(
                 )
             }
         }
+
+        // ---- Designs ----
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = maxHeight * 0.08f),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            DesignWord("atomic", 28.sp, russo, colors.onBackground) { onDesignChange("atomic") }
+            DesignWord("water", 34.sp, russo, colors.onBackground) { onDesignChange("water") }
+            DesignWord("Beta", 38.sp, russo, colors.onBackground) { onDesignChange("beta") }
+        }
     }
+}
+
+@Composable
+private fun DesignWord(text: String, size: TextUnit, font: FontFamily, color: Color, onClick: () -> Unit) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = size,
+        fontFamily = font,
+        fontWeight = FontWeight.Black,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 12.dp)
+    )
 }
