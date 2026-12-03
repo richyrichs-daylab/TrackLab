@@ -2,7 +2,9 @@ package com.example.audiomix.ui
 
 import android.content.Context
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -223,6 +225,37 @@ fun DesignedStart(
         label = "orbitPhase"
     )
 
+    // ---------- Atomic: Explosion beim Klick auf das Atom ----------
+    var blast by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf(0) }
+    val eIn = remember { Animatable(0f) }
+    val boom = remember { Animatable(0f) }
+    val whiteA = remember { Animatable(0f) }
+    val sparks = remember {
+        val r = java.util.Random(42)
+        List(1000) {
+            floatArrayOf(
+                r.nextFloat() * 6.2832f,          // 0 Richtung
+                0.2f + 0.8f * r.nextFloat(),      // 1 Reichweite (Anteil Bildschirm-Diagonale)
+                6f + r.nextFloat() * 10f,         // 2 Radius (u)
+                r.nextFloat() * 40f,              // 3 Startabstand vom Kern (u)
+                r.nextInt(3).toFloat()            // 4 Farbton
+            )
+        }
+    }
+    LaunchedEffect(blast) {
+        if (blast) {
+            eIn.animateTo(1f, tween(700, easing = FastOutLinearInEasing))
+            kotlinx.coroutines.coroutineScope {
+                launch { boom.animateTo(1f, tween(1300, easing = LinearOutSlowInEasing)) }
+                launch {
+                    whiteA.animateTo(1f, tween(500, delay = 450, easing = LinearEasing))
+                    onNewProject()
+                }
+            }
+        }
+    }
+
     val bg = if (atomic) {
         Modifier.background(Color.White)
     } else {
@@ -279,14 +312,18 @@ fun DesignedStart(
                         .fillMaxWidth()
                         .offset(y = u * 510f)
                         .height(u * 640f)
-                        .circleTap(onNewProject, centerX = 609f / 1220f) { it.width / 1220f * 300f }
+                        .circleTap(
+                            { if (!blast) { chosen = java.util.Random().nextInt(3); blast = true } },
+                            centerX = 609f / 1220f
+                        ) { it.width / 1220f * 300f }
                 ) {
                     val s = size.width / 1220f
                     val c = Offset(609f * s, 320f * s)
+                    val fade = (1f - boom.value / 0.12f).coerceIn(0f, 1f)
                     for (ang in listOf(90f, 30f, -30f)) {
                         rotate(ang, c) {
                             drawOval(
-                                color = AtomGrey,
+                                color = AtomGrey.copy(alpha = fade),
                                 topLeft = Offset(c.x - 300f * s, c.y - 90f * s),
                                 size = Size(600f * s, 180f * s),
                                 style = Stroke(7f * s)
@@ -299,7 +336,7 @@ fun DesignedStart(
                         Triple(30f, Offset(-205f, -46f), -1f),
                         Triple(90f, Offset(62f, 199f), 1f)
                     )
-                    electrons.forEach { (ang, d, speed) ->
+                    electrons.forEachIndexed { idx, (ang, d, speed) ->
                         val rad = Math.toRadians(ang.toDouble())
                         val lx = (d.x * cos(rad) + d.y * sin(rad)).toFloat()
                         val ly = (-d.x * sin(rad) + d.y * cos(rad)).toFloat()
@@ -309,12 +346,25 @@ fun DesignedStart(
                         val ey = 90f * sin(th)
                         val wx = (ex * cos(rad) - ey * sin(rad)).toFloat()
                         val wy = (ex * sin(rad) + ey * cos(rad)).toFloat()
-                        val p = Offset(c.x + wx * s, c.y + wy * s)
-                        drawCircle(Color.White, 30f * s, p)
-                        drawCircle(AtomGrey, 16f * s, p)
+                        var p = Offset(c.x + wx * s, c.y + wy * s)
+                        if (blast && idx == chosen) {
+                            // dieses Elektron fliegt in den Kern
+                            val t = eIn.value
+                            p = Offset(p.x + (c.x - p.x) * t, p.y + (c.y - p.y) * t)
+                            if (boom.value == 0f) {
+                                drawCircle(Color.White, 30f * s * (1f - 0.5f * t), p)
+                                drawCircle(AtomGrey, 16f * s * (1f - 0.5f * t), p)
+                            }
+                        } else {
+                            drawCircle(Color.White.copy(alpha = fade), 30f * s, p)
+                            drawCircle(AtomGrey.copy(alpha = fade), 16f * s, p)
+                        }
                     }
-                    drawLine(AtomGrey, Offset(c.x - 28f * s, c.y), Offset(c.x + 28f * s, c.y), 18f * s, StrokeCap.Round)
-                    drawLine(AtomGrey, Offset(c.x, c.y - 28f * s), Offset(c.x, c.y + 28f * s), 18f * s, StrokeCap.Round)
+                    if (boom.value == 0f) {
+                        val k = if (blast) 1f + 0.6f * eIn.value * eIn.value else 1f
+                        drawLine(AtomGrey, Offset(c.x - 28f * s * k, c.y), Offset(c.x + 28f * s * k, c.y), 18f * s * k, StrokeCap.Round)
+                        drawLine(AtomGrey, Offset(c.x, c.y - 28f * s * k), Offset(c.x, c.y + 28f * s * k), 18f * s * k, StrokeCap.Round)
+                    }
                 }
             } else {
                 // Bogen + Sterne
@@ -502,6 +552,33 @@ fun DesignedStart(
                 ) {
                     drawSketchGear(this)
                 }
+            }
+        }
+
+        // ---------- Atomic: Explosion (Punkte) + weißes Bild, über allem ----------
+        if (atomic && blast) {
+            Canvas(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+                val s = u.toPx()
+                val cx = 609f * s
+                val cy = 830f * s
+                val b = boom.value
+                if (b > 0f) {
+                    val maxD = hypot(size.width, size.height)
+                    for (sp in sparks) {
+                        val dist = sp[3] * s + sp[1] * maxD * b
+                        val col = when (sp[4].toInt()) {
+                            0 -> AtomGrey
+                            1 -> Color.Black
+                            else -> Color(0xFFB4B4B4)
+                        }
+                        drawCircle(
+                            col,
+                            sp[2] * s * (1f - 0.6f * b),
+                            Offset(cx + cos(sp[0]) * dist, cy + sin(sp[0]) * dist)
+                        )
+                    }
+                }
+                drawRect(Color.White.copy(alpha = whiteA.value))
             }
         }
     }
