@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -148,7 +149,7 @@ fun DesignedStart(
     val orbit = rememberInfiniteTransition(label = "orbit").animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing), RepeatMode.Restart),
         label = "orbitPhase"
     )
 
@@ -251,8 +252,8 @@ fun DesignedStart(
                     // Elektronen laufen auf ihren Bahnen: (Bahnwinkel, Startpunkt, Tempo)
                     val electrons = listOf(
                         Triple(-30f, Offset(145f, -158f), 1f),
-                        Triple(30f, Offset(-205f, -46f), -1.4f),
-                        Triple(90f, Offset(62f, 199f), 0.8f)
+                        Triple(30f, Offset(-205f, -46f), -1f),
+                        Triple(90f, Offset(62f, 199f), 1f)
                     )
                     electrons.forEach { (ang, d, speed) ->
                         val rad = Math.toRadians(ang.toDouble())
@@ -289,7 +290,7 @@ fun DesignedStart(
                         }
                         for (i in n downTo 0) {
                             val frac = i.toFloat() / n
-                            val th = 17f * Math.pow(sin(Math.PI * frac), 0.6).toFloat()
+                            val th = 27f * Math.pow(sin(Math.PI * frac), 0.45).toFloat()
                             val ang = Math.toRadians((a0 + (a1 - a0) * i / n).toDouble())
                             val x = (cx + (280f - th) * cos(ang)).toFloat() * s
                             val y = (cy + (172f - th * 0.62f) * sin(ang)).toFloat() * s
@@ -322,7 +323,7 @@ fun DesignedStart(
                         text = "mix up, be creative",
                         color = Color.Black,
                         fontSize = fs(70f),
-                        letterSpacing = fs(5f),
+                        letterSpacing = fs(2f),
                         fontFamily = fredoka,
                         modifier = Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true)
                     )
@@ -347,9 +348,7 @@ fun DesignedStart(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 28.dp)
-                .height(maxHeight / 2),
+                .height(maxHeight / 2 + u * 100f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             LazyColumn(
@@ -359,18 +358,23 @@ fun DesignedStart(
                     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                     .drawWithContent {
                         drawContent()
-                        val fade = 215f * u.toPx()
+                        val fb = 215f * u.toPx()
+                        val ft = 100f * u.toPx()
+                        val h = size.height
                         drawRect(
                             brush = Brush.verticalGradient(
-                                0f to Color.Black,
+                                0f to Color.Transparent,
+                                (ft / h).coerceIn(0f, 0.45f) to Color.Black,
+                                (1f - fb / h).coerceIn(0.55f, 1f) to Color.Black,
                                 1f to Color.Transparent,
-                                startY = size.height - fade,
-                                endY = size.height
+                                startY = 0f,
+                                endY = h
                             ),
                             blendMode = BlendMode.DstIn
                         )
                     }
                     .padding(horizontal = u * 56f),
+                contentPadding = PaddingValues(top = u * 100f),
                 verticalArrangement = Arrangement.spacedBy(u * 23f)
             ) {
                 items(projects, key = { it.id }) { project ->
@@ -394,7 +398,7 @@ fun DesignedStart(
                 }
             }
             Box(
-                modifier = Modifier.fillMaxWidth().height(u * 346f),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(u * 260f),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(
@@ -513,11 +517,13 @@ private fun formatDur(ms: Long): String {
 }
 
 private fun starPath(cx: Float, cy: Float, w: Float, h: Float, k: Float): Path = Path().apply {
-    moveTo(cx, cy - h / 2f)
-    quadraticBezierTo(cx + w * k, cy - h * k, cx + w / 2f, cy)
-    quadraticBezierTo(cx + w * k, cy + h * k, cx, cy + h / 2f)
-    quadraticBezierTo(cx - w * k, cy + h * k, cx - w / 2f, cy)
-    quadraticBezierTo(cx - w * k, cy - h * k, cx, cy - h / 2f)
+    val W = w / 2f
+    val H = h / 2f
+    moveTo(cx, cy - H)
+    cubicTo(cx + 0.04f * W, cy - 0.30f * H, cx + 0.30f * W, cy - 0.04f * H, cx + W, cy)
+    cubicTo(cx + 0.30f * W, cy + 0.04f * H, cx + 0.04f * W, cy + 0.30f * H, cx, cy + H)
+    cubicTo(cx - 0.04f * W, cy + 0.30f * H, cx - 0.30f * W, cy + 0.04f * H, cx - W, cy)
+    cubicTo(cx - 0.30f * W, cy - 0.04f * H, cx - 0.04f * W, cy - 0.30f * H, cx, cy - H)
     close()
 }
 
@@ -582,7 +588,7 @@ private fun drawHalftoneGear(scope: DrawScope) = with(scope) {
 private fun drawSketchGear(scope: DrawScope) = with(scope) {
     val c = Offset(size.width / 2f, size.height / 2f)
     val r = size.width / 2f * 0.96f
-    val sw = size.width * 0.026f
+    val sw = size.width * 0.034f
     drawPath(
         gearPath(c.x, c.y, r, 8, true),
         Color.Black,
