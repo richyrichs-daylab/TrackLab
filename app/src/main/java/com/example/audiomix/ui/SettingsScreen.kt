@@ -98,19 +98,7 @@ fun SettingsScreen(
                 .padding(start = 16.dp, end = 8.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                if (atomic) {
-                    BoxWithConstraints(contentAlignment = Alignment.Center) {
-                        val pitch = minOf(5.dp, maxWidth / dotColumns("Einstellungen"))
-                        DotText("Einstellungen", SolidColor(colors.onBackground), pitch)
-                    }
-                } else Text(
-                    text = "Einstellungen",
-                    color = colors.onBackground,
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Black
-                )
-            }
+            Spacer(Modifier.weight(1f))
             Text(
                 text = "↑",
                 color = colors.onBackground,
