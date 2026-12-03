@@ -489,7 +489,7 @@ fun ProjectScreen(
         Toast.makeText(context, "Export läuft …", Toast.LENGTH_SHORT).show()
         scope.launch {
             val name = withContext(Dispatchers.IO) { Exporter.export(context, snapshot, exportFormat) }
-            val message = if (name != null) "Gespeichert in Downloads: $name" else "Export fehlgeschlagen"
+            val message = if (name != null) "Gespeichert in Downloads: $name" else if (Exporter.cancelled) "Export abgebrochen" else "Export fehlgeschlagen"
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
