@@ -2,6 +2,13 @@ package com.example.audiomix
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +22,7 @@ import com.example.audiomix.data.Exporter
 import com.example.audiomix.data.ProjectRepository
 import com.example.audiomix.data.SettingsStore
 import com.example.audiomix.ui.AudioMixTheme
+import com.example.audiomix.ui.NAV_FADE_MS
 import com.example.audiomix.ui.ProjectScreen
 import com.example.audiomix.ui.SettingsScreen
 import com.example.audiomix.ui.StartScreen
@@ -32,6 +40,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     var exportFormat by remember { mutableStateOf(settings.exportFormat) }
     var screen by rememberSaveable { mutableStateOf("start") }
     var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var spinIn by remember { mutableStateOf(false) }
     var projects by remember { mutableStateOf(repo.loadAll()) }
 
     fun reload() {
@@ -42,12 +51,24 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     val currentScreen = if (screen == "project" && openProject == null) "start" else screen
 
     BackHandler(enabled = currentScreen != "start") {
+        spinIn = currentScreen == "settings"
         reload()
         screen = "start"
     }
 
     AudioMixTheme(darkMode) {
-        when (currentScreen) {
+        AnimatedContent(
+            targetState = currentScreen,
+            transitionSpec = {
+                if (setOf(initialState, targetState) == setOf("start", "settings")) {
+                    fadeIn(tween(NAV_FADE_MS)) togetherWith fadeOut(tween(NAV_FADE_MS))
+                } else {
+                    EnterTransition.None togetherWith ExitTransition.None
+                }
+            },
+            label = "nav"
+        ) { shown ->
+        when (shown) {
             "settings" -> SettingsScreen(
                 darkMode = darkMode,
                 onDarkModeChange = {
@@ -61,6 +82,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 },
                 onBackupRestored = { reload() },
                 onClose = {
+                    spinIn = true
                     reload()
                     screen = "start"
                 }
@@ -75,6 +97,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     settings.exportFormat = it
                 },
                 onClose = {
+                    spinIn = false
                     reload()
                     screen = "start"
                 }
@@ -130,8 +153,13 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                         }
                     }
                 },
-                onOpenSettings = { screen = "settings" }
+                onOpenSettings = {
+                    spinIn = false
+                    screen = "settings"
+                },
+                spinIn = spinIn
             )
+        }
         }
     }
 }
