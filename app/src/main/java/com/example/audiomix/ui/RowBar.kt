@@ -69,7 +69,7 @@ fun RowInfoBar(
     LaunchedEffect(trackId, editingName) { if (editingName) nameFocus.requestFocus() }
     LaunchedEffect(trackId, editingBpm) { if (editingBpm) bpmFocus.requestFocus() }
 
-    val style = TextStyle(color = colors.onBackground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    val style = TextStyle(color = colors.onBackground, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = LocalAppFont.current)
     val dimmedStyle = style.copy(color = colors.onBackground.copy(alpha = 0.55f))
 
     Row(
