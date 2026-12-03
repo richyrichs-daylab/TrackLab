@@ -24,6 +24,16 @@ enum class ExportFormat(val label: String, val ext: String) {
 
 object Exporter {
 
+    /** Wird von der Benachrichtigung ("Abbrechen") gesetzt. */
+    @Volatile var cancelRequested = false
+
+    /** True, wenn der letzte Export abgebrochen wurde. */
+    @Volatile var cancelled = false
+
+    private fun checkCancel() {
+        if (cancelRequested) throw java.util.concurrent.CancellationException("abgebrochen")
+    }
+
     /** Speichert das Projekt im Download-Ordner. Gibt den Dateinamen zurück oder null bei Fehlern. */
     fun export(context: Context, project: Project, format: ExportFormat): String? {
         if (format == ExportFormat.MP3) return null
@@ -32,6 +42,10 @@ object Exporter {
         val app = context.applicationContext
         val renderer = MixRenderer(app, project.id, project.tracks, project.bpm)
         var createdUri: Uri? = null
+        var notified = false
+        var resultName: String? = null
+        cancelRequested = false
+        cancelled = false
         try {
             if (!renderer.prepare()) return null
             renderer.enableParallel()
@@ -42,6 +56,8 @@ object Exporter {
                 .trim()
                 .ifBlank { "Projekt" }
             val fileName = "$baseName.${format.ext}"
+            ExportNotifier.start(app, fileName)
+            notified = true
 
             val resolver = app.contentResolver
             val values = ContentValues().apply {
@@ -70,8 +86,10 @@ object Exporter {
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
+            resultName = fileName
             return fileName
         } catch (e: Exception) {
+            if (cancelRequested) cancelled = true
             val uri = createdUri
             if (uri != null) {
                 try {
@@ -84,6 +102,7 @@ object Exporter {
         } finally {
             AudioImport.progress.set(-1)
             renderer.close()
+            if (notified) ExportNotifier.finish(app, resultName, cancelled)
         }
     }
 
@@ -95,6 +114,7 @@ object Exporter {
         val bytes = ByteArray(chunkFrames * 4)
         var position = 0L
         while (position < total) {
+            checkCancel()
             val n = minOf(chunkFrames.toLong(), total - position).toInt()
             renderer.render(position, n, shorts)
             ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(shorts, 0, n * 2)
@@ -137,6 +157,7 @@ object Exporter {
                 val total = renderer.totalFrames
                 var pos = 0L
                 while (pos < total) {
+                    checkCancel()
                     val n = minOf(16384L, total - pos).toInt()
                     renderer.render(pos, n, shorts)
                     resampler.process(shorts, n, writer)
@@ -166,6 +187,7 @@ object Exporter {
                 val totalOut = renderer.totalFrames * outRate / MixRenderer.RATE + 1
                 FileInputStream(temp).use { input ->
                     while (!outputDone) {
+                        checkCancel()
                         // Alle freien Eingabepuffer sofort füllen
                         while (!inputDone) {
                             val inIdx = codec.dequeueInputBuffer(0)
