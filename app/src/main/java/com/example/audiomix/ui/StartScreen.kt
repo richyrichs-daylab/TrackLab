@@ -117,7 +117,7 @@ fun StartScreen(
                 ) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "STARTSEITE",
+                        text = "TRACKLAB",
                         color = Color(0xFF00FFFF),
                         fontSize = BETA_TITLE_SP.sp,
                         fontWeight = FontWeight.Black
