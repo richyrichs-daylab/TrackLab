@@ -110,8 +110,10 @@ fun ProjectScreen(
     onSave: (Project) -> Unit,
     exportFormat: ExportFormat,
     onExportFormatChange: (ExportFormat) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    design: String = "beta"
 ) {
+    val atomic = design == "atomic"
     val colors = LocalAppColors.current
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -948,7 +950,14 @@ fun ProjectScreen(
                         }
                 ) {
                     if (selectedRows.isNotEmpty()) {
-                        Image(
+                        if (atomic) AtomicTrash(
+                            Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 24.dp)
+                                .clickable { editor.deleteSelection() }
+                                .padding(8.dp),
+                            colors.onBackground
+                        ) else Image(
                             painter = painterResource(R.drawable.ic_trash),
                             contentDescription = "Löschen",
                             modifier = Modifier
@@ -1042,9 +1051,9 @@ fun ProjectScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .size(110.dp)
+                            .size(if (atomic) 128.dp else 110.dp)
                             .clip(CircleShape)
-                            .background(Color.Black)
+                            .then(if (atomic) Modifier else Modifier.background(Color.Black))
                             .clickable {
                                 if (playing) {
                                     playing = false
@@ -1060,7 +1069,7 @@ fun ProjectScreen(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
+                        if (atomic) AtomicPlay(playing, Modifier.size(128.dp), colors.onBackground) else Box(
                             modifier = Modifier.size(84.dp).clip(CircleShape).background(Color.White),
                             contentAlignment = Alignment.Center
                         ) {
