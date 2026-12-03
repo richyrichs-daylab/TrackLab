@@ -179,7 +179,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                             val message = if (name != null) {
                                 "Gespeichert in Downloads: $name"
                             } else {
-                                "Export fehlgeschlagen"
+                                if (Exporter.cancelled) "Export abgebrochen" else "Export fehlgeschlagen"
                             }
                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                         }
