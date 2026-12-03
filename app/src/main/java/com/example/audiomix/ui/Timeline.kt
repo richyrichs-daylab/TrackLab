@@ -214,6 +214,7 @@ fun Timeline(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppColors.current
+    val appFont = LocalAppFont.current
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val tracks = editor.tracks
@@ -687,7 +688,7 @@ fun Timeline(
                     if (isBar && x > -40.dp.toPx() && x < w) {
                         val label = textMeasurer.measure(
                             (i / div + 1).toString(),
-                            style = TextStyle(color = colors.rulerText, fontSize = 15.sp)
+                            style = TextStyle(color = colors.rulerText, fontSize = 15.sp, fontFamily = appFont)
                         )
                         drawText(label, topLeft = Offset(x + 4.dp.toPx(), handleH + 3.dp.toPx()))
                     }
