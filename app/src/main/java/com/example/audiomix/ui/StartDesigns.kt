@@ -249,7 +249,7 @@ fun DesignedStart(
             kotlinx.coroutines.coroutineScope {
                 launch { boom.animateTo(1f, tween(1300, easing = LinearOutSlowInEasing)) }
                 launch {
-                    whiteA.animateTo(1f, tween(500, delay = 450, easing = LinearEasing))
+                    whiteA.animateTo(1f, tween(500, delayMillis = 450, easing = LinearEasing))
                     onNewProject()
                 }
             }
