@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.Dp
 /** Punktschrift im Stil der "Startseite"-Überschrift (Atomic). Zeilen 0-6 = Körper, 7-8 = Unterlängen. */
 private val GLYPHS: Map<Char, List<String>> = mapOf(
     'E' to listOf("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+    'T' to listOf("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+    'L' to listOf("#....", "#....", "#....", "#....", "#....", "#....", "#####"),
+    'b' to listOf("#....", "#....", "####.", "#...#", "#...#", "#...#", "####."),
     'D' to listOf("####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."),
     'B' to listOf("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
     'i' to listOf("##", "", "##", "##", "##", "##", "##"),
