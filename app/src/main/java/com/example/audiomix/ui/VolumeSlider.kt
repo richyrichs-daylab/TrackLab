@@ -31,6 +31,7 @@ private fun percentFromX(x: Float, width: Float, margin: Float): Int {
 @Composable
 fun VolumeSlider(percent: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalAppColors.current
+    val appFont = LocalAppFont.current
     val measurer = rememberTextMeasurer()
     val latest = rememberUpdatedState(onChange)
 
@@ -93,7 +94,7 @@ fun VolumeSlider(percent: Int, onChange: (Int) -> Unit, modifier: Modifier = Mod
             )
             val layout = measurer.measure(
                 labels[i],
-                style = TextStyle(color = colors.onBackground, fontSize = 14.sp)
+                style = TextStyle(color = colors.onBackground, fontSize = 14.sp, fontFamily = appFont)
             )
             drawText(
                 layout,
