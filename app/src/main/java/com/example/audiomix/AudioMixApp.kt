@@ -9,7 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +24,8 @@ import com.example.audiomix.data.Exporter
 import com.example.audiomix.data.ProjectRepository
 import com.example.audiomix.data.SettingsStore
 import com.example.audiomix.ui.AudioMixTheme
+import com.example.audiomix.ui.DesignFonts
+import com.example.audiomix.ui.LocalAppFont
 import com.example.audiomix.ui.NAV_FADE_MS
 import com.example.audiomix.ui.ProjectScreen
 import com.example.audiomix.ui.SettingsScreen
@@ -40,6 +44,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     var exportFormat by remember { mutableStateOf(settings.exportFormat) }
     var screen by rememberSaveable { mutableStateOf("start") }
     var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    val mono = remember { DesignFonts.family(context, "spacemono") }
     var spinIn by remember { mutableStateOf(false) }
     var whiteIn by remember { mutableStateOf(false) }
     var projects by remember { mutableStateOf(repo.loadAll()) }
@@ -91,7 +96,10 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 }
             )
 
-            "project" -> ProjectScreen(
+            "project" -> CompositionLocalProvider(
+                LocalAppFont provides (if (design == "atomic") mono else null),
+                LocalTextStyle provides (if (design == "atomic") LocalTextStyle.current.copy(fontFamily = mono) else LocalTextStyle.current)
+            ) { ProjectScreen(
                 project = openProject!!,
                 onSave = { repo.save(it) },
                 exportFormat = exportFormat,
@@ -105,7 +113,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     screen = "start"
                 },
                 design = design
-            )
+            ) }
 
             else -> StartScreen(
                 design = design,
