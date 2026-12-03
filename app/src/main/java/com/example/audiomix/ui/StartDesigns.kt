@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -172,14 +173,6 @@ fun Modifier.gearSpin(g: GearSpin): Modifier = graphicsLayer {
 }
 
 private val AtomGrey = Color(0xFF404040)
-
-/** Titel-Position (Water): Oberkante & Höhe in Design-Einheiten. */
-/** Beta-Maße (müssen mit StartScreen.kt übereinstimmen). */
-const val BETA_TITLE_SP = 40
-const val BETA_GEAR_SP = 44
-
-private const val TITLE_TOP = 150f
-private const val TITLE_H = 140f
 
 /** Überschrift "Startseite" aus dem Design-Bild: Punktmitten (x,y) in Bild-Pixeln (1800 breit), um die Mitte zentriert. Punkt-Radius 11.5. */
 private val TITLE_DOTS = intArrayOf(
@@ -354,19 +347,6 @@ fun DesignedStart(
                     drawPath(starPath(150f * s, 323f * s, 87f * s, 83f * s, 0.08f), Color.Black)
                 }
                 Box(
-                    Modifier.fillMaxWidth().offset(y = u * TITLE_TOP).height(u * TITLE_H),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Startseite",
-                        color = Color.Black,
-                        fontSize = fs(163f),
-                        letterSpacing = fs(11f),
-                        fontFamily = fredoka,
-                        modifier = Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true)
-                    )
-                }
-                Box(
                     Modifier.fillMaxWidth().offset(y = u * 350f).height(u * 100f),
                     contentAlignment = Alignment.Center
                 ) {
@@ -430,6 +410,28 @@ fun DesignedStart(
                     Canvas(
                         Modifier.matchParentSize().circleTap(onOpenSettings) { minOf(it.width, it.height) / 2f }
                     ) { drawHalftoneGear(this) }
+                }
+            }
+        }
+
+        // ---------- Water: Titel exakt auf Beta-Position ----------
+        if (!atomic) {
+            Box(
+                Modifier.fillMaxWidth().systemBarsPadding().padding(top = 12.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Text(text = "STARTSEITE", color = Color.Transparent, fontSize = BETA_TITLE_SP.sp, fontWeight = FontWeight.Black)
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Startseite",
+                        color = Color.Black,
+                        fontSize = fs(163f),
+                        letterSpacing = fs(11f),
+                        fontFamily = fredoka,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.wrapContentSize(Alignment.Center, unbounded = true)
+                    )
                 }
             }
         }
