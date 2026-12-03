@@ -12,6 +12,18 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("darkMode", value).apply()
         }
 
+    var haptics: Boolean
+        get() = prefs.getBoolean("haptics", true)
+        set(value) {
+            prefs.edit().putBoolean("haptics", value).apply()
+        }
+
+    var animations: Boolean
+        get() = prefs.getBoolean("animations", true)
+        set(value) {
+            prefs.edit().putBoolean("animations", value).apply()
+        }
+
     var design: String
         get() = prefs.getString("design", "beta") ?: "beta"
         set(value) {
