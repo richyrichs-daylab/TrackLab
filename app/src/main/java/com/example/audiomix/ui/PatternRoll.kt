@@ -118,6 +118,7 @@ fun PatternRoll(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalAppColors.current
+    val appFont = LocalAppFont.current
     val measurer = rememberTextMeasurer()
     val names = Sounds.laneNames(type, instrument)
     val laneCount = names.size
@@ -258,7 +259,7 @@ fun PatternRoll(
                             if (abs(pos - rounded) < 1e-6) {
                                 val label = measurer.measure(
                                     (rounded.toInt() + 1).toString(),
-                                    style = TextStyle(color = colors.rulerText, fontSize = 15.sp)
+                                    style = TextStyle(color = colors.rulerText, fontSize = 15.sp, fontFamily = appFont)
                                 )
                                 drawText(label, topLeft = Offset(i * cw + 2.dp.toPx(), 4.dp.toPx()))
                             }
