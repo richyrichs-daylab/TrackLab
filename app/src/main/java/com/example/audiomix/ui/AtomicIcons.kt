@@ -3,12 +3,17 @@ package com.example.audiomix.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.unit.dp
+
+/** Schrift der Projekt-Seite: null = Standard, im Atomic-Design Space Mono. */
+val LocalAppFont = staticCompositionLocalOf<FontFamily?> { null }
 
 /** Beta-Größen (fehlten im Projekt): Titel 40 sp, Zahnrad 44 sp. */
 const val BETA_TITLE_SP = 40
