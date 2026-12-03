@@ -1,6 +1,12 @@
 package com.example.audiomix.ui
 
 import android.content.Context
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -19,7 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audiomix.R
 import com.example.audiomix.data.Project
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -136,6 +145,12 @@ fun DesignedStart(
     val fredoka = remember { DesignFonts.family(ctx, "fredoka", 500) }
     val fredokaBold = remember { DesignFonts.family(ctx, "fredoka", 600) }
     val spaceMono = remember { DesignFonts.family(ctx, "spacemono") }
+    val orbit = rememberInfiniteTransition(label = "orbit").animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        label = "orbitPhase"
+    )
 
     val bg = if (atomic) {
         Modifier.background(Color.White)
@@ -193,7 +208,7 @@ fun DesignedStart(
                                 if (bit == '#') {
                                     drawCircle(
                                         Color.Black,
-                                        pitch * 0.49f,
+                                        pitch * 0.56f,
                                         Offset(startX + (i * 6 + c + 0.5f) * pitch, (r + 0.5f) * pitch)
                                     )
                                 }
@@ -209,7 +224,9 @@ fun DesignedStart(
                         text = "be creative, mix!",
                         color = Color.Black,
                         fontSize = fs(66f),
-                        fontFamily = fredokaBold
+                        letterSpacing = fs(3f),
+                        fontFamily = fredoka,
+                        modifier = Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true)
                     )
                 }
                 Canvas(
@@ -231,8 +248,23 @@ fun DesignedStart(
                             )
                         }
                     }
-                    listOf(Offset(145f, -158f), Offset(-205f, -46f), Offset(62f, 199f)).forEach { d ->
-                        val p = Offset(c.x + d.x * s, c.y + d.y * s)
+                    // Elektronen laufen auf ihren Bahnen: (Bahnwinkel, Startpunkt, Tempo)
+                    val electrons = listOf(
+                        Triple(-30f, Offset(145f, -158f), 1f),
+                        Triple(30f, Offset(-205f, -46f), -1.4f),
+                        Triple(90f, Offset(62f, 199f), 0.8f)
+                    )
+                    electrons.forEach { (ang, d, speed) ->
+                        val rad = Math.toRadians(ang.toDouble())
+                        val lx = (d.x * cos(rad) + d.y * sin(rad)).toFloat()
+                        val ly = (-d.x * sin(rad) + d.y * cos(rad)).toFloat()
+                        val th0 = atan2(ly / 90f, lx / 300f)
+                        val th = th0 + Math.toRadians((orbit.value * speed).toDouble()).toFloat()
+                        val ex = 300f * cos(th)
+                        val ey = 90f * sin(th)
+                        val wx = (ex * cos(rad) - ey * sin(rad)).toFloat()
+                        val wy = (ex * sin(rad) + ey * cos(rad)).toFloat()
+                        val p = Offset(c.x + wx * s, c.y + wy * s)
                         drawCircle(Color.White, 30f * s, p)
                         drawCircle(AtomGrey, 16f * s, p)
                     }
@@ -244,16 +276,30 @@ fun DesignedStart(
                 Canvas(Modifier.fillMaxWidth().height(u * 540f)) {
                     val s = size.width / 1220f
                     val arc = Path().apply {
-                        moveTo(575f * s, 92f * s)
-                        cubicTo(460f * s, 0f, 90f * s, 10f * s, 90f * s, 215f * s)
-                        cubicTo(90f * s, 255f * s, 108f * s, 290f * s, 137f * s, 313f * s)
-                        cubicTo(112f * s, 285f * s, 107f * s, 250f * s, 107f * s, 215f * s)
-                        cubicTo(107f * s, 55f * s, 430f * s, 8f * s, 575f * s, 92f * s)
+                        val cx = 370f
+                        val cy = 215f
+                        val a0 = -43f
+                        val a1 = -214f
+                        val n = 60
+                        for (i in 0..n) {
+                            val ang = Math.toRadians((a0 + (a1 - a0) * i / n).toDouble())
+                            val x = (cx + 280f * cos(ang)).toFloat() * s
+                            val y = (cy + 172f * sin(ang)).toFloat() * s
+                            if (i == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                        for (i in n downTo 0) {
+                            val frac = i.toFloat() / n
+                            val th = 17f * Math.pow(sin(Math.PI * frac), 0.6).toFloat()
+                            val ang = Math.toRadians((a0 + (a1 - a0) * i / n).toDouble())
+                            val x = (cx + (280f - th) * cos(ang)).toFloat() * s
+                            val y = (cy + (172f - th * 0.62f) * sin(ang)).toFloat() * s
+                            lineTo(x, y)
+                        }
                         close()
                     }
                     drawPath(arc, Color.Black)
-                    drawPath(starPath(1072f * s, 318f * s, 223f * s, 382f * s, 0.14f), Color.Black)
-                    drawPath(starPath(150f * s, 323f * s, 87f * s, 83f * s, 0.16f), Color.Black)
+                    drawPath(starPath(1072f * s, 318f * s, 223f * s, 382f * s, 0.07f), Color.Black)
+                    drawPath(starPath(150f * s, 323f * s, 87f * s, 83f * s, 0.08f), Color.Black)
                 }
                 Box(
                     Modifier.fillMaxWidth().offset(y = u * 150f).height(u * 140f),
@@ -263,7 +309,9 @@ fun DesignedStart(
                         text = "Startseite",
                         color = Color.Black,
                         fontSize = fs(163f),
-                        fontFamily = fredoka
+                        letterSpacing = fs(11f),
+                        fontFamily = fredoka,
+                        modifier = Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true)
                     )
                 }
                 Box(
@@ -274,7 +322,9 @@ fun DesignedStart(
                         text = "mix up, be creative",
                         color = Color.Black,
                         fontSize = fs(70f),
-                        fontFamily = fredokaBold
+                        letterSpacing = fs(5f),
+                        fontFamily = fredoka,
+                        modifier = Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true)
                     )
                 }
                 Canvas(
@@ -297,6 +347,8 @@ fun DesignedStart(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp)
                 .height(maxHeight / 2),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -328,7 +380,7 @@ fun DesignedStart(
                         atomic = atomic,
                         u = u,
                         font = if (atomic) spaceMono else fredokaBold,
-                        textSize = fs(if (atomic) 72f else 75f),
+                        textSize = fs(if (atomic) 56f else 75f),
                         onOpen = { onOpenProject(project.id) },
                         onStartEdit = { onEditingChange(project.id) },
                         onCommit = { newName ->
@@ -394,10 +446,10 @@ private fun DesignCard(
                     Modifier.drawBehind {
                         val s = u.toPx()
                         val rnd = java.util.Random(7)
-                        repeat(300) {
+                        repeat(800) {
                             val x = (45f + rnd.nextFloat() * (size.width / s - 90f)) * s
                             val y = (12f + rnd.nextFloat() * (size.height / s - 24f)) * s
-                            drawCircle(Color(0xB31F5F4F), 1.4f * s, Offset(x, y))
+                            drawCircle(Color(0x991F5F4F), 1.0f * s, Offset(x, y))
                         }
                     }
                 } else Modifier
