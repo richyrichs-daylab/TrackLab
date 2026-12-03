@@ -30,6 +30,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,10 +64,20 @@ fun StartScreen(
     onCopy: (String) -> Unit,
     onDelete: (String) -> Unit,
     onExport: (String) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    spinIn: Boolean = false
 ) {
     val colors = LocalAppColors.current
     var editingId by remember { mutableStateOf<String?>(null) }
+    val gear = remember { GearSpin(startVisible = !spinIn) }
+    val gearScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { if (spinIn) gear.playIn() }
+    val openSettings: () -> Unit = {
+        if (!gear.busy) {
+            gearScope.launch { gear.playOut() }
+            onOpenSettings()
+        }
+    }
     var deleteCandidate by remember { mutableStateOf<Project?>(null) }
     var copyCandidate by remember { mutableStateOf<Project?>(null) }
 
@@ -81,7 +93,8 @@ fun StartScreen(
             onOpenProject = onOpenProject,
             onRename = onRename,
             onExport = onExport,
-            onOpenSettings = onOpenSettings
+            onOpenSettings = openSettings,
+            gear = gear
         )
     } else {
         Box(
@@ -145,7 +158,7 @@ fun StartScreen(
                     Text(
                         text = "⚙️",
                         fontSize = 44.sp,
-                        modifier = Modifier.clickable(onClick = onOpenSettings).padding(16.dp)
+                        modifier = Modifier.gearSpin(gear).clickable(onClick = openSettings).padding(16.dp)
                     )
                 }
             }
