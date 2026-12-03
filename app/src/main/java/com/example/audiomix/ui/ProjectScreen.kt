@@ -583,6 +583,7 @@ fun ProjectScreen(
                             color = colors.onBackground,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Black,
+                            fontFamily = LocalAppFont.current,
                             textAlign = TextAlign.Center
                         ),
                         cursorBrush = SolidColor(colors.onBackground),
@@ -705,7 +706,8 @@ fun ProjectScreen(
                             textStyle = TextStyle(
                                 color = Color(0xFFE8607A),
                                 fontSize = 18.sp,
-                                fontWeight = FontWeight.Black
+                                fontWeight = FontWeight.Black,
+                                fontFamily = LocalAppFont.current
                             ),
                             cursorBrush = SolidColor(Color(0xFFE8607A)),
                             keyboardOptions = KeyboardOptions(
