@@ -41,6 +41,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     var screen by rememberSaveable { mutableStateOf("start") }
     var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var spinIn by remember { mutableStateOf(false) }
+    var whiteIn by remember { mutableStateOf(false) }
     var projects by remember { mutableStateOf(repo.loadAll()) }
 
     fun reload() {
@@ -62,6 +63,8 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
             transitionSpec = {
                 if (setOf(initialState, targetState) == setOf("start", "settings")) {
                     fadeIn(tween(NAV_FADE_MS)) togetherWith fadeOut(tween(NAV_FADE_MS))
+                } else if (initialState == "start" && targetState == "project" && whiteIn) {
+                    fadeIn(tween(700)) togetherWith ExitTransition.None
                 } else {
                     EnterTransition.None togetherWith ExitTransition.None
                 }
@@ -100,19 +103,22 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     spinIn = false
                     reload()
                     screen = "start"
-                }
+                },
+                design = design
             )
 
             else -> StartScreen(
                 design = design,
                 projects = projects,
                 onNewProject = {
+                    whiteIn = design == "atomic"
                     val project = repo.create()
                     reload()
                     openProjectId = project.id
                     screen = "project"
                 },
                 onOpenProject = { id ->
+                    whiteIn = false
                     openProjectId = id
                     screen = "project"
                 },
