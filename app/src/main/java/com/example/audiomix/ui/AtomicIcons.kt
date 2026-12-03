@@ -15,6 +15,10 @@ import androidx.compose.ui.unit.dp
 /** Schrift der Projekt-Seite: null = Standard, im Atomic-Design Space Mono. */
 val LocalAppFont = staticCompositionLocalOf<FontFamily?> { null }
 
+/** Einstellungen "haptisches Feedback" und "Animationen". */
+val LocalHapticsOn = staticCompositionLocalOf { true }
+val LocalAnimationsOn = staticCompositionLocalOf { true }
+
 /** Beta-Größen (fehlten im Projekt): Titel 40 sp, Zahnrad 44 sp. */
 const val BETA_TITLE_SP = 40
 const val BETA_GEAR_SP = 44
