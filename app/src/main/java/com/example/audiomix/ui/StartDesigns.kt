@@ -270,7 +270,7 @@ fun DesignedStart(
                         color = Color.Black,
                         fontSize = fs(66f),
                         letterSpacing = fs(3f),
-                        fontFamily = fredoka,
+                        fontFamily = spaceMono,
                         modifier = Modifier.wrapContentHeight(Alignment.CenterVertically, unbounded = true)
                     )
                 }
