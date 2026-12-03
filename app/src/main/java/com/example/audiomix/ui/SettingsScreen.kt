@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -52,6 +53,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val russo = remember { DesignFonts.family(context, "russoone") }
+    val atomic = design == "atomic"
+    val mono = remember { DesignFonts.family(context, "spacemono") }
+    val smallFont: FontFamily = if (atomic) mono else FontFamily.Default
+    val gradient = Brush.horizontalGradient(listOf(Color(0xFFE8607A), Color(0xFF8E2C75)))
 
     val headingStyle = TextStyle(
         brush = Brush.horizontalGradient(
@@ -94,7 +99,12 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Text(
+                if (atomic) {
+                    BoxWithConstraints(contentAlignment = Alignment.Center) {
+                        val pitch = minOf(5.dp, maxWidth / dotColumns("Einstellungen"))
+                        DotText("Einstellungen", SolidColor(colors.onBackground), pitch)
+                    }
+                } else Text(
                     text = "Einstellungen",
                     color = colors.onBackground,
                     fontSize = 40.sp,
@@ -119,7 +129,7 @@ fun SettingsScreen(
                 .graphicsLayer { translationY = -size.height / 2f },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = "Dark mode?", style = headingStyle)
+            if (atomic) DotText("Dark mode?", gradient, 5.dp) else Text(text = "Dark mode?", style = headingStyle)
             Spacer(Modifier.height(16.dp))
             Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
         }
@@ -132,13 +142,14 @@ fun SettingsScreen(
                 .graphicsLayer { translationY = -size.height / 2f },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = "Backup", style = headingStyle)
+            if (atomic) DotText("Backup", gradient, 5.dp) else Text(text = "Backup", style = headingStyle)
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Importieren",
                     color = colors.onBackground,
                     fontSize = 24.sp,
+                    fontFamily = smallFont,
                     modifier = Modifier
                         .clickable {
                             picker.launch(
@@ -154,12 +165,14 @@ fun SettingsScreen(
                 Text(
                     text = " / ",
                     color = colors.onBackground,
-                    fontSize = 24.sp
+                    fontSize = 24.sp,
+                    fontFamily = smallFont
                 )
                 Text(
                     text = "Exportieren",
                     color = colors.onBackground,
                     fontSize = 24.sp,
+                    fontFamily = smallFont,
                     modifier = Modifier
                         .clickable {
                             Toast.makeText(context, "Backup wird erstellt …", Toast.LENGTH_SHORT).show()
@@ -185,9 +198,9 @@ fun SettingsScreen(
                 .padding(bottom = maxHeight * 0.08f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            DesignWord("atomic", 28.sp, russo, colors.onBackground) { onDesignChange("atomic") }
-            DesignWord("water", 34.sp, russo, colors.onBackground) { onDesignChange("water") }
-            DesignWord("Beta", 38.sp, russo, colors.onBackground) { onDesignChange("beta") }
+            DesignWord("atomic", 28.sp, if (atomic) mono else russo, colors.onBackground) { onDesignChange("atomic") }
+            DesignWord("water", 34.sp, if (atomic) mono else russo, colors.onBackground) { onDesignChange("water") }
+            DesignWord("Beta", 38.sp, if (atomic) mono else russo, colors.onBackground) { onDesignChange("beta") }
         }
     }
 }
