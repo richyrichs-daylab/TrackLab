@@ -25,7 +25,9 @@ import com.example.audiomix.data.ProjectRepository
 import com.example.audiomix.data.SettingsStore
 import com.example.audiomix.ui.AudioMixTheme
 import com.example.audiomix.ui.DesignFonts
+import com.example.audiomix.ui.LocalAnimationsOn
 import com.example.audiomix.ui.LocalAppFont
+import com.example.audiomix.ui.LocalHapticsOn
 import com.example.audiomix.ui.NAV_FADE_MS
 import com.example.audiomix.ui.ProjectScreen
 import com.example.audiomix.ui.SettingsScreen
@@ -41,6 +43,8 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
 
     var darkMode by remember { mutableStateOf(settings.darkMode) }
     var design by remember { mutableStateOf(settings.design) }
+    var haptics by remember { mutableStateOf(settings.haptics) }
+    var animations by remember { mutableStateOf(settings.animations) }
     var exportFormat by remember { mutableStateOf(settings.exportFormat) }
     var screen by rememberSaveable { mutableStateOf("start") }
     var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -63,11 +67,15 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     }
 
     AudioMixTheme(darkMode) {
+        CompositionLocalProvider(
+            LocalHapticsOn provides haptics,
+            LocalAnimationsOn provides animations
+        ) {
         AnimatedContent(
             targetState = currentScreen,
             transitionSpec = {
                 if (setOf(initialState, targetState) == setOf("start", "settings")) {
-                    fadeIn(tween(NAV_FADE_MS)) togetherWith fadeOut(tween(NAV_FADE_MS))
+                    fadeIn(tween(if (animations) NAV_FADE_MS else 0)) togetherWith fadeOut(tween(if (animations) NAV_FADE_MS else 0))
                 } else if (initialState == "start" && targetState == "project" && whiteIn) {
                     fadeIn(tween(700)) togetherWith ExitTransition.None
                 } else {
@@ -87,6 +95,16 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 onDesignChange = {
                     design = it
                     settings.design = it
+                },
+                hapticsOn = haptics,
+                onHapticsChange = {
+                    haptics = it
+                    settings.haptics = it
+                },
+                animationsOn = animations,
+                onAnimationsChange = {
+                    animations = it
+                    settings.animations = it
                 },
                 onBackupRestored = { reload() },
                 onClose = {
@@ -173,6 +191,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 },
                 spinIn = spinIn
             )
+        }
         }
         }
     }
