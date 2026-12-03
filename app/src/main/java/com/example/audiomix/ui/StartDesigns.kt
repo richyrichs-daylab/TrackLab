@@ -478,20 +478,7 @@ fun DesignedStart(
             ) {
                 Text(text = "STARTSEITE", color = Color.Transparent, fontSize = BETA_TITLE_SP.sp, fontWeight = FontWeight.Black)
                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.requiredSize(u * 890f, u * 120f)) {
-                        val k = u.toPx() * 1220f / 1800f
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        var i = 0
-                        while (i < TITLE_DOTS.size) {
-                            drawCircle(
-                                Color.Black,
-                                11.5f * k,
-                                Offset(cx + TITLE_DOTS[i] * k, cy + TITLE_DOTS[i + 1] * k)
-                            )
-                            i += 2
-                        }
-                    }
+                    DotText("TrackLab", SolidColor(Color.Black), u * 15f, Modifier.offset(y = u * 22.5f))
                 }
             }
             // Beta-Zahnrad: ⚙️ 44 sp, 16 dp Rand, unten mittig im System-Bereich
@@ -517,7 +504,7 @@ fun DesignedStart(
                 Text(text = "STARTSEITE", color = Color.Transparent, fontSize = BETA_TITLE_SP.sp, fontWeight = FontWeight.Black)
                 Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "Startseite",
+                        text = "TrackLab",
                         color = Color.Black,
                         fontSize = fs(163f),
                         letterSpacing = fs(11f),
