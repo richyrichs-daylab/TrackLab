@@ -82,7 +82,7 @@ const val ROW_DP = 84
 const val HEADER_DP = 64
 const val MIN_LINE_DP = 16
 const val MIN_BAR_DP = 24
-const val MAX_BAR_DP = 600
+const val MAX_BAR_DP = 1024
 
 private const val MODE_TRIM_START = 0
 private const val MODE_TRIM_END = 1
@@ -110,7 +110,7 @@ class TimelineState(initialBarPx: Float, private val density: Density) {
 
     fun division(density: Density): Int {
         val minLinePx = with(density) { MIN_LINE_DP.dp.toPx() }
-        for (d in intArrayOf(16, 8, 4, 2)) {
+        for (d in intArrayOf(32, 16, 8, 4, 2)) {
             if (barPx / d >= minLinePx) return d
         }
         return 1
@@ -133,7 +133,7 @@ fun snapBar(bar: Double, division: Int): Double =
 /** Kürzen, Verlängern und Verschieben. */
 private fun computeGhost(t: DragTarget, deltaBars: Double, div: Int): Clip {
     val c = t.clip
-    val minLen = 1.0 / 16.0
+    val minLen = 1.0 / 32.0
     return when (t.mode) {
         MODE_MOVE -> c.copy(startBar = snapBar(c.startBar + deltaBars, div))
 
@@ -169,7 +169,7 @@ private fun computeGhost(t: DragTarget, deltaBars: Double, div: Int): Clip {
 
 /** Dehnen: Der Block wird kürzer oder länger, sein Tempo ändert sich entsprechend. */
 private fun computeStretchGhost(mode: Int, c: Clip, deltaBars: Double, div: Int): Clip {
-    val minLen = 1.0 / 16.0
+    val minLen = 1.0 / 32.0
     var len: Double
     if (mode == MODE_STRETCH_END) {
         val edge = snapBar(c.tileEnd + deltaBars, div)
