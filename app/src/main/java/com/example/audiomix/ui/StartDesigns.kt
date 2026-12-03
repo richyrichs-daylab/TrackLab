@@ -50,8 +50,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -124,6 +122,15 @@ object DesignFonts {
         } catch (e: Exception) {
             FontFamily.Default
         }
+    }
+}
+
+/** Ein kurzer, kräftiger Vibrations-Tick (Rattern des Zahnrads); unabhängig von der System-Einstellung für Touch-Feedback. */
+private fun gearTick(ctx: Context) {
+    try {
+        val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+        vib.vibrate(VibrationEffect.createOneShot(15L, 220))
+    } catch (e: Exception) {
     }
 }
 
@@ -255,13 +262,14 @@ fun DesignedStart(
     )
 
     // ---------- Atomic: Rattern beim Drehen des Zahnrads (alle 15 Grad ein Tick) ----------
-    val haptic = LocalHapticFeedback.current
+    val hapticsOn = LocalHapticsOn.current
+    val animationsOn = LocalAnimationsOn.current
     if (atomic) {
         LaunchedEffect(gear) {
             var last = 0
             snapshotFlow { (kotlin.math.abs(gear.rot.value) / 15f).toInt() }.collect { step ->
-                if (step != last && step != 0 && gear.busy) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                if (hapticsOn && step != last && step != 0 && gear.busy) {
+                    gearTick(ctx)
                 }
                 last = step
             }
@@ -288,7 +296,7 @@ fun DesignedStart(
     }
     LaunchedEffect(blast) {
         if (blast) {
-            playPiuuu(ctx)
+            if (hapticsOn) playPiuuu(ctx)
             eIn.animateTo(1f, tween(700, easing = FastOutLinearInEasing))
             kotlinx.coroutines.coroutineScope {
                 launch { boom.animateTo(1f, tween(1300, easing = LinearOutSlowInEasing)) }
@@ -357,7 +365,10 @@ fun DesignedStart(
                         .offset(y = u * 510f)
                         .height(u * 640f)
                         .circleTap(
-                            { if (!blast) { chosen = java.util.Random().nextInt(3); blast = true } },
+                            {
+                                if (!animationsOn) onNewProject()
+                                else if (!blast) { chosen = java.util.Random().nextInt(3); blast = true }
+                            },
                             centerX = 609f / 1220f
                         ) { it.width / 1220f * 300f }
                 ) {
