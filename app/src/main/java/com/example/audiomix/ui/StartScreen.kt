@@ -119,7 +119,7 @@ fun StartScreen(
                     Text(
                         text = "STARTSEITE",
                         color = Color(0xFF00FFFF),
-                        fontSize = 40.sp,
+                        fontSize = BETA_TITLE_SP.sp,
                         fontWeight = FontWeight.Black
                     )
                     Spacer(Modifier.height(24.dp))
@@ -157,8 +157,8 @@ fun StartScreen(
                     }
                     Text(
                         text = "⚙️",
-                        fontSize = 44.sp,
-                        modifier = Modifier.gearSpin(gear).clickable(onClick = openSettings).padding(16.dp)
+                        fontSize = BETA_GEAR_SP.sp,
+                        modifier = Modifier.gearSpin(gear).padding(16.dp).circleTap(openSettings) { minOf(it.width, it.height) / 2f }
                     )
                 }
             }
