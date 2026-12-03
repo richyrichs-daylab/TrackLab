@@ -1,6 +1,8 @@
 package com.example.audiomix.ui
 
 import android.content.Context
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -47,6 +49,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -119,6 +124,30 @@ object DesignFonts {
         } catch (e: Exception) {
             FontFamily.Default
         }
+    }
+}
+
+/** Atomares "Piiiiiuuuu": Vibration schwillt 0,7 s an (Elektron fliegt), Stoß beim Einschlag, klingt dann ~0,9 s ab. */
+private fun playPiuuu(ctx: Context) {
+    try {
+        val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+        val t = ArrayList<Long>()
+        val a = ArrayList<Int>()
+        val up = 35
+        for (i in 0 until up) {
+            t.add(20L)
+            a.add(25 + 155 * i / (up - 1))
+        }
+        t.add(70L)
+        a.add(200)
+        val down = 45
+        for (i in 0 until down) {
+            val f = 1f - i / (down - 1f)
+            t.add(20L)
+            a.add((180f * f * f).toInt())
+        }
+        vib.vibrate(VibrationEffect.createWaveform(t.toLongArray(), a.toIntArray(), -1))
+    } catch (e: Exception) {
     }
 }
 
@@ -225,6 +254,20 @@ fun DesignedStart(
         label = "orbitPhase"
     )
 
+    // ---------- Atomic: Rattern beim Drehen des Zahnrads (alle 15 Grad ein Tick) ----------
+    val haptic = LocalHapticFeedback.current
+    if (atomic) {
+        LaunchedEffect(gear) {
+            var last = 0
+            snapshotFlow { (kotlin.math.abs(gear.rot.value) / 15f).toInt() }.collect { step ->
+                if (step != last && step != 0 && gear.busy) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                }
+                last = step
+            }
+        }
+    }
+
     // ---------- Atomic: Explosion beim Klick auf das Atom ----------
     var blast by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf(0) }
@@ -245,6 +288,7 @@ fun DesignedStart(
     }
     LaunchedEffect(blast) {
         if (blast) {
+            playPiuuu(ctx)
             eIn.animateTo(1f, tween(700, easing = FastOutLinearInEasing))
             kotlinx.coroutines.coroutineScope {
                 launch { boom.animateTo(1f, tween(1300, easing = LinearOutSlowInEasing)) }
