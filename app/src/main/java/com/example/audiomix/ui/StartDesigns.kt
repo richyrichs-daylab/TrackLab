@@ -26,7 +26,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -142,10 +146,23 @@ class GearSpin(startVisible: Boolean) {
         rot.snapTo(0f)
         alpha.snapTo(0f)
         kotlinx.coroutines.coroutineScope {
-            launch { rot.animateTo(360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
+            launch { rot.animateTo(-360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
             launch { alpha.animateTo(1f, tween(NAV_FADE_MS, easing = LinearEasing)) }
         }
         busy = false
+    }
+}
+
+/** Klick nur innerhalb eines Kreises (Mitte relativ, Radius aus der Größe). */
+fun Modifier.circleTap(
+    onClick: () -> Unit,
+    centerX: Float = 0.5f,
+    centerY: Float = 0.5f,
+    radiusOf: (androidx.compose.ui.unit.IntSize) -> Float
+): Modifier = pointerInput(onClick) {
+    detectTapGestures { o ->
+        val c = Offset(size.width * centerX, size.height * centerY)
+        if (hypot(o.x - c.x, o.y - c.y) <= radiusOf(size)) onClick()
     }
 }
 
@@ -156,7 +173,11 @@ fun Modifier.gearSpin(g: GearSpin): Modifier = graphicsLayer {
 
 private val AtomGrey = Color(0xFF404040)
 
-/** Gemeinsame Titel-Position (Beta + Atomic): Oberkante & Höhe in Design-Einheiten. */
+/** Titel-Position (Water): Oberkante & Höhe in Design-Einheiten. */
+/** Beta-Maße (müssen mit StartScreen.kt übereinstimmen). */
+const val BETA_TITLE_SP = 40
+const val BETA_GEAR_SP = 44
+
 private const val TITLE_TOP = 150f
 private const val TITLE_H = 140f
 
@@ -248,25 +269,6 @@ fun DesignedStart(
         Box(Modifier.fillMaxWidth().height(u * 1160f)) {
             if (atomic) {
                 Box(
-                    Modifier.fillMaxWidth().offset(y = u * TITLE_TOP).height(u * TITLE_H),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(Modifier.fillMaxWidth().height(u * TITLE_H)) {
-                        val k = u.toPx() * 1220f / 1800f
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        var i = 0
-                        while (i < TITLE_DOTS.size) {
-                            drawCircle(
-                                Color.Black,
-                                11.5f * k,
-                                Offset(cx + TITLE_DOTS[i] * k, cy + TITLE_DOTS[i + 1] * k)
-                            )
-                            i += 2
-                        }
-                    }
-                }
-                Box(
                     Modifier.fillMaxWidth().offset(y = u * 350f).height(u * 100f),
                     contentAlignment = Alignment.Center
                 ) {
@@ -284,7 +286,7 @@ fun DesignedStart(
                         .fillMaxWidth()
                         .offset(y = u * 510f)
                         .height(u * 640f)
-                        .clickable(onClick = onNewProject)
+                        .circleTap(onNewProject, centerX = 609f / 1220f) { it.width / 1220f * 300f }
                 ) {
                     val s = size.width / 1220f
                     val c = Offset(609f * s, 320f * s)
@@ -381,13 +383,53 @@ fun DesignedStart(
                     Modifier
                         .offset(x = u * 407f, y = u * 631f)
                         .size(u * 400f)
-                        .clickable(onClick = onNewProject)
+                        .circleTap(onNewProject) { it.width * 0.435f }
                 ) {
                     val s = size.width / 400f
                     val c = Offset(200f * s, 200f * s)
                     drawCircle(Color.Black, 161f * s, c, style = Stroke(24f * s))
                     drawLine(Color.Black, Offset(c.x - 76f * s, c.y), Offset(c.x + 76f * s, c.y), 36f * s, StrokeCap.Round)
                     drawLine(Color.Black, Offset(c.x, c.y - 76f * s), Offset(c.x, c.y + 76f * s), 36f * s, StrokeCap.Round)
+                }
+            }
+        }
+
+        // ---------- Atomic: Titel + Zahnrad exakt auf Beta-Position/-Größe ----------
+        // Unsichtbare Beta-Elemente (gleiche Modifier wie in StartScreen.kt) liefern Ort und Größe.
+        if (atomic) {
+            // Beta-Titel: systemBarsPadding, 12 dp oben, Text 40 sp Black, mittig
+            Box(
+                Modifier.fillMaxWidth().systemBarsPadding().padding(top = 12.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Text(text = "STARTSEITE", color = Color.Transparent, fontSize = BETA_TITLE_SP.sp, fontWeight = FontWeight.Black)
+                Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.requiredSize(u * 890f, u * 120f)) {
+                        val k = u.toPx() * 1220f / 1800f
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        var i = 0
+                        while (i < TITLE_DOTS.size) {
+                            drawCircle(
+                                Color.Black,
+                                11.5f * k,
+                                Offset(cx + TITLE_DOTS[i] * k, cy + TITLE_DOTS[i + 1] * k)
+                            )
+                            i += 2
+                        }
+                    }
+                }
+            }
+            // Beta-Zahnrad: ⚙️ 44 sp, 16 dp Rand, unten mittig im System-Bereich
+            Box(
+                Modifier.align(Alignment.BottomCenter).systemBarsPadding(),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Box(Modifier.gearSpin(gear).padding(16.dp)) {
+                    Text(text = "⚙️", color = Color.Transparent, fontSize = BETA_GEAR_SP.sp)
+                    Canvas(
+                        Modifier.matchParentSize().circleTap(onOpenSettings) { minOf(it.width, it.height) / 2f }
+                    ) { drawHalftoneGear(this) }
                 }
             }
         }
@@ -450,13 +492,13 @@ fun DesignedStart(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(u * 260f),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(
+                if (!atomic) Canvas(
                     Modifier
                         .size(u * 240f)
                         .gearSpin(gear)
-                        .clickable(onClick = onOpenSettings)
+                        .circleTap(onOpenSettings) { it.width / 2f * 0.96f }
                 ) {
-                    if (atomic) drawHalftoneGear(this) else drawSketchGear(this)
+                    drawSketchGear(this)
                 }
             }
         }
@@ -754,11 +796,11 @@ private val gearDots: List<FloatArray> by lazy {
     }
 }
 
-/** Atomic: Zahnrad aus dem Design-Bild; Größe = Beta-Zahnrad (Durchmesser 96 % der Fläche), gleiche Position. */
+/** Atomic: Zahnrad aus dem Design-Bild; Größe = Beta-Zahnrad (kleinere Seite des ⚙️-Textfelds). */
 private fun drawHalftoneGear(scope: DrawScope) = with(scope) {
     val cx = size.width / 2f
     val cy = size.height / 2f
-    val k = size.width * 0.96f / GEAR_DIAMETER
+    val k = minOf(size.width, size.height) / GEAR_DIAMETER
     for (p in gearDots) {
         drawCircle(Color.Black, p[2] / 10f * k, Offset(cx + p[0] * k, cy + p[1] * k))
     }
