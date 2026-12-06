@@ -1,0 +1,24 @@
+name: Update einspielen
+
+on:
+  push:
+    paths:
+      - 'update.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip entpacken und löschen
+        run: |
+          unzip -o update.zip
+          rm update.zip
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Update eingespielt"
+          git push
