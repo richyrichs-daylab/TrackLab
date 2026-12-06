@@ -78,8 +78,6 @@ fun StartScreen(
             onOpenSettings()
         }
     }
-    var deleteCandidate by remember { mutableStateOf<Project?>(null) }
-    var copyCandidate by remember { mutableStateOf<Project?>(null) }
 
     if (design != "beta") {
         DesignedStart(
@@ -87,8 +85,14 @@ fun StartScreen(
             projects = projects,
             editingId = editingId,
             onEditingChange = { editingId = it },
-            onCopyClick = { copyCandidate = it },
-            onDeleteClick = { deleteCandidate = it },
+            onCopyClick = {
+                editingId = null
+                onCopy(it.id)
+            },
+            onDeleteClick = {
+                editingId = null
+                onDelete(it.id)
+            },
             onNewProject = onNewProject,
             onOpenProject = onOpenProject,
             onRename = onRename,
@@ -149,8 +153,14 @@ fun StartScreen(
                                     editingId = null
                                     onRename(project.id, newName)
                                 },
-                                onCopyClick = { copyCandidate = project },
-                                onDeleteClick = { deleteCandidate = project },
+                                onCopyClick = {
+                                    editingId = null
+                                    onCopy(project.id)
+                                },
+                                onDeleteClick = {
+                                    editingId = null
+                                    onDelete(project.id)
+                                },
                                 onExportClick = { onExport(project.id) }
                             )
                         }
@@ -163,42 +173,6 @@ fun StartScreen(
                 }
             }
         }
-    }
-
-    copyCandidate?.let { project ->
-        AlertDialog(
-            onDismissRequest = { copyCandidate = null },
-            title = { Text("Projekt kopieren?") },
-            text = { Text("„${project.name}“ wird kopiert.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    copyCandidate = null
-                    editingId = null
-                    onCopy(project.id)
-                }) { Text("Kopieren") }
-            },
-            dismissButton = {
-                TextButton(onClick = { copyCandidate = null }) { Text("Abbrechen") }
-            }
-        )
-    }
-
-    deleteCandidate?.let { project ->
-        AlertDialog(
-            onDismissRequest = { deleteCandidate = null },
-            title = { Text("Projekt löschen?") },
-            text = { Text("„${project.name}“ wird endgültig gelöscht.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteCandidate = null
-                    editingId = null
-                    onDelete(project.id)
-                }) { Text("Löschen", color = Color.Red) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }) { Text("Abbrechen") }
-            }
-        )
     }
 }
 

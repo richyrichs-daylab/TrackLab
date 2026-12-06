@@ -89,6 +89,7 @@ import com.example.audiomix.data.Exporter
 import com.example.audiomix.data.MixPlayer
 import com.example.audiomix.data.MixRenderer
 import com.example.audiomix.data.Project
+import com.example.audiomix.data.EditorCache
 import com.example.audiomix.data.ProjectEditor
 import com.example.audiomix.data.SoundPreview
 import com.example.audiomix.data.Sounds
@@ -119,7 +120,7 @@ fun ProjectScreen(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    val editor = remember(project.id) { ProjectEditor(project, onSave) }
+    val editor = remember(project.id) { EditorCache.get(project, onSave) }
     val timeline = remember { TimelineState(with(density) { 66.dp.toPx() }, density) }
     val peaks = remember(project.id) { mutableStateMapOf<String, ByteArray>() }
     val player = remember { MixPlayer() }
@@ -152,7 +153,6 @@ fun ProjectScreen(
     var volumeOpen by remember { mutableStateOf(false) }
     var rollOpen by remember { mutableStateOf(false) }
     var fadeOpen by remember { mutableStateOf(false) }
-    var copyConfirm by remember { mutableStateOf(false) }
     var prepPercent by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -213,7 +213,10 @@ fun ProjectScreen(
     var importTarget by remember { mutableDoubleStateOf(100.0) }
 
     DisposableEffect(Unit) {
-        onDispose { player.stop() }
+        onDispose {
+            player.stop()
+            editor.endPatternEdit()
+        }
     }
 
     fun speedRangeOk(targetBpm: Double, sourceBpm: Double): Boolean =
@@ -234,7 +237,20 @@ fun ProjectScreen(
                 }
             }
             .toSet()
-        scope.launch(Dispatchers.IO) { StretchFiles.cleanup(context, project.id, keep) }
+        // Auch Dateien aus dem Rückgängig-/Wiederholen-Verlauf bleiben erhalten
+        val history = editor.historySnaps()
+        scope.launch(Dispatchers.IO) {
+            val all = keep.toMutableSet()
+            for (snap in history) {
+                for (t in snap.tracks) {
+                    if (t.type != TrackType.AUDIO) continue
+                    for (c in t.clips) {
+                        c.sourceFile?.let { all.add(StretchFiles.fileNameFor(it, c.speed(t.tempo(snap.bpm)))) }
+                    }
+                }
+            }
+            StretchFiles.cleanup(context, project.id, all)
+        }
     }
 
     fun runStretchJob(needed: List<Pair<String, Double>>, onSuccess: () -> Unit) {
@@ -873,7 +889,7 @@ fun ProjectScreen(
                                     val error = editor.splitSelectedClip()
                                     if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
                                 },
-                                onCopy = { copyConfirm = true },
+                                onCopy = { copyBlock(false) },
                                 onCut = { copyBlock(true) },
                                 onStretch = { timeline.stretchMode = true },
                                 onStretchCancel = { cancelStretch() },
@@ -1123,24 +1139,6 @@ fun ProjectScreen(
                     bpmQuestion = null
                     runBpmChange(question, false)
                 }) { Text("Nein") }
-            }
-        )
-    }
-
-    // ---- Kopieren bestätigen ----
-    if (copyConfirm) {
-        AlertDialog(
-            onDismissRequest = { copyConfirm = false },
-            title = { Text("Block kopieren?") },
-            text = { Text("Der ausgewählte Block wird in die Zwischenablage kopiert.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    copyConfirm = false
-                    copyBlock(false)
-                }) { Text("Kopieren") }
-            },
-            dismissButton = {
-                TextButton(onClick = { copyConfirm = false }) { Text("Abbrechen") }
             }
         )
     }

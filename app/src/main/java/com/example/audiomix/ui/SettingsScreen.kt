@@ -4,8 +4,13 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,18 +28,26 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audiomix.R
+import com.example.audiomix.data.AppIcons
 import com.example.audiomix.data.Backup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -44,6 +57,7 @@ private val Accent = Color(0xFFE8607A)
 private val SmallSp = 22.sp
 private val SideMargin = 32.dp
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     design: String,
@@ -171,6 +185,38 @@ fun SettingsScreen(
                 DesignWord("water", "water")
                 Text("|", color = colors.onBackground, fontSize = SmallSp, fontFamily = smallFont)
                 DesignWord("atomic", "atomic")
+            }
+
+            // ---- App-Icon (Tippen oder Gedrückthalten) ----
+            Spacer(Modifier.height(16.dp))
+            val iconRes = listOf(R.drawable.app_icon_1, R.drawable.app_icon_2, R.drawable.app_icon_3, R.drawable.app_icon_4)
+            var activeIcon by remember { mutableStateOf(AppIcons.current(context)) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                iconRes.forEachIndexed { i, res ->
+                    val choose = {
+                        if (i != activeIcon) {
+                            AppIcons.set(context, i)
+                            activeIcon = i
+                        }
+                    }
+                    Image(
+                        painter = painterResource(res),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(
+                                width = if (i == activeIcon) 2.dp else 0.dp,
+                                color = if (i == activeIcon) Accent else Color.Transparent,
+                                shape = RoundedCornerShape(14.dp)
+                            )
+                            .combinedClickable(onClick = choose, onLongClick = choose)
+                    )
+                }
             }
 
             Spacer(Modifier.height(40.dp))

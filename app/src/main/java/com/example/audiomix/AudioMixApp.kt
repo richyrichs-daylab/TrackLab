@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.example.audiomix.data.EditorCache
 import com.example.audiomix.data.ExportFormat
 import com.example.audiomix.data.Exporter
 import com.example.audiomix.data.ProjectRepository
@@ -106,7 +107,10 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     animations = it
                     settings.animations = it
                 },
-                onBackupRestored = { reload() },
+                onBackupRestored = {
+                    EditorCache.clear()
+                    reload()
+                },
                 onClose = {
                     spinIn = true
                     reload()
@@ -157,6 +161,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     reload()
                 },
                 onDelete = { id ->
+                    EditorCache.remove(id)
                     repo.delete(id)
                     reload()
                 },

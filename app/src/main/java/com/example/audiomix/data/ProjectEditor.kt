@@ -8,9 +8,12 @@ import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** So viele Schritte bleiben im Rückgängig-Verlauf. */
+private const val MAX_STEPS = 1000
+
 class ProjectEditor(
     initial: Project,
-    private val onSave: (Project) -> Unit
+    var onSave: (Project) -> Unit
 ) {
     var project by mutableStateOf(initial)
         private set
@@ -32,11 +35,43 @@ class ProjectEditor(
     var canRedo by mutableStateOf(false)
         private set
 
-    private val undoStack = ArrayList<List<Track>>()
-    private val redoStack = ArrayList<List<Track>>()
+    /** Ein Rückgängig-Schritt: Zeilen (inkl. Effekte) und Projekt-BPM. */
+    class Snap(val tracks: List<Track>, val bpm: Int)
 
-    /** Zustand vor fortlaufenden Änderungen (Musikrolle, Ein-/Ausblenden): zusammen ein Schritt. */
-    private var patternBase: List<Track>? = null
+    private val undoStack = ArrayList<Snap>()
+    private val redoStack = ArrayList<Snap>()
+
+    private fun snap() = Snap(project.tracks, project.bpm)
+
+    private fun pushUndo(base: Snap) {
+        undoStack.add(base)
+        while (undoStack.size > MAX_STEPS) undoStack.removeAt(0)
+    }
+
+    /** Zustand vor fortlaufenden Änderungen (Musikrolle, Ein-/Ausblenden, Effekt-Regler): zusammen ein Schritt. */
+    private var patternBase: Snap? = null
+    private var lastFxMs = 0L
+
+    /** Alle Zustände im Verlauf (für das Aufräumen gedehnter Audiodateien). */
+    fun historySnaps(): List<Snap> = undoStack + redoStack
+
+    /** Übernimmt Änderungen von außen (z. B. Umbenennen auf dem Startscreen). */
+    fun adopt(p: Project) {
+        project = project.copy(name = p.name)
+    }
+
+    /** Beginnt oder setzt fort: Regler-Änderungen innerhalb von 1 s sind ein Schritt. */
+    private fun beginFxEdit() {
+        val now = System.currentTimeMillis()
+        if (patternBase != null && now - lastFxMs > 1000) endPatternEdit()
+        if (patternBase == null) {
+            patternBase = snap()
+            redoStack.clear()
+            canRedo = false
+            canUndo = true
+        }
+        lastFxMs = now
+    }
 
     val tracks: List<Track> get() = project.tracks
 
@@ -100,6 +135,7 @@ class ProjectEditor(
 
     fun setVolume(percent: Int) {
         val p = percent.coerceIn(0, 200)
+        beginFxEdit()
         update(
             project.copy(
                 tracks = tracks.map { if (it.id in selectedTrackIds) it.copy(volume = p) else it }
@@ -110,6 +146,7 @@ class ProjectEditor(
     // ---------- Effekte (gelten für alle ausgewählten Zeilen) ----------
 
     private fun mapSelected(change: (Track) -> Track) {
+        beginFxEdit()
         update(
             project.copy(
                 tracks = tracks.map { if (it.id in selectedTrackIds) change(it) else it }
@@ -213,7 +250,7 @@ class ProjectEditor(
 
     /** Ein-/Ausblenden eines Blocks. Alle Änderungen bis [endPatternEdit] sind ein Rückgängig-Schritt. */
     fun setClipFade(trackId: String, clipId: String, fadeIn: Double, fadeOut: Double) {
-        if (patternBase == null) patternBase = project.tracks
+        if (patternBase == null) patternBase = snap()
         applyTracks(
             tracks.map { t ->
                 if (t.id != trackId) {
@@ -255,8 +292,8 @@ class ProjectEditor(
                 scaleFades(t.copy(bpm = r2, clips = rescale(t.clips, factor)), factor)
             }
         }
-        patternBase = null
-        undoStack.clear()
+        endPatternEdit()
+        pushUndo(snap())
         redoStack.clear()
         refreshFlags()
         update(project.copy(bpm = newBpm, tracks = newTracks, durationMs = durationFor(newTracks, newBpm)))
@@ -271,8 +308,8 @@ class ProjectEditor(
                 t
             }
         }
-        patternBase = null
-        undoStack.clear()
+        endPatternEdit()
+        pushUndo(snap())
         redoStack.clear()
         refreshFlags()
         update(project.copy(tracks = newTracks, durationMs = durationFor(newTracks, project.bpm)))
@@ -414,7 +451,7 @@ class ProjectEditor(
 
     /** Schaltet ein Feld der Musikrolle um. Gibt zurück, ob es jetzt gesetzt ist. */
     fun togglePatternCell(trackId: String, clipId: String, lane: Int, cell: Int): Boolean {
-        if (patternBase == null) patternBase = project.tracks
+        if (patternBase == null) patternBase = snap()
         val code = lane * CELL_BASE + cell
         var nowOn = false
         val newTracks = tracks.map { t ->
@@ -441,12 +478,11 @@ class ProjectEditor(
     fun endPatternEdit() {
         val base = patternBase ?: return
         patternBase = null
-        if (base != project.tracks) {
-            undoStack.add(base)
-            if (undoStack.size > 100) undoStack.removeAt(0)
+        if (base.tracks != project.tracks || base.bpm != project.bpm) {
+            pushUndo(base)
             redoStack.clear()
-            refreshFlags()
         }
+        refreshFlags()
     }
 
     /** Fügt den kopierten Block am Cursor ein (die Audiodatei muss schon im Projekt liegen). */
@@ -515,8 +551,8 @@ class ProjectEditor(
     fun undo() {
         endPatternEdit()
         if (undoStack.isEmpty()) return
-        redoStack.add(project.tracks)
-        applyTracks(withCurrentMeta(undoStack.removeAt(undoStack.lastIndex)))
+        redoStack.add(snap())
+        restore(undoStack.removeAt(undoStack.lastIndex))
         fixSelection()
         refreshFlags()
     }
@@ -524,44 +560,22 @@ class ProjectEditor(
     fun redo() {
         endPatternEdit()
         if (redoStack.isEmpty()) return
-        undoStack.add(project.tracks)
-        applyTracks(withCurrentMeta(redoStack.removeAt(redoStack.lastIndex)))
+        undoStack.add(snap())
+        restore(redoStack.removeAt(redoStack.lastIndex))
         fixSelection()
         refreshFlags()
     }
 
     // ---------- intern ----------
 
-    /** Beim Rückgängig-Machen bleiben Zeilenname, Lautstärke und alle Effekte, wie sie gerade sind. */
-    private fun withCurrentMeta(snapshot: List<Track>): List<Track> =
-        snapshot.map { s ->
-            val current = tracks.firstOrNull { it.id == s.id }
-            if (current != null) {
-                s.copy(
-                    name = current.name,
-                    volume = current.volume,
-                    eqGain = current.eqGain,
-                    eqFadeIn = current.eqFadeIn,
-                    eqFadeOut = current.eqFadeOut,
-                    fxOff = current.fxOff,
-                    delay = current.delay,
-                    delayFadeIn = current.delayFadeIn,
-                    delayFadeOut = current.delayFadeOut,
-                    reverbLevel = current.reverbLevel,
-                    reverbFadeIn = current.reverbFadeIn,
-                    reverbFadeOut = current.reverbFadeOut,
-                    reverbPreset = current.reverbPreset,
-                    radio = current.radio,
-                    radioFadeIn = current.radioFadeIn,
-                    radioFadeOut = current.radioFadeOut,
-                    threeDPos = current.threeDPos,
-                    threeDAcid = current.threeDAcid,
-                    acidSync = current.acidSync
-                )
-            } else {
-                s
-            }
+    /** Stellt Zeilen, Effekte und BPM wieder her. Zeilennamen bleiben, wie sie gerade sind. */
+    private fun restore(snap: Snap) {
+        val withNames = snap.tracks.map { t ->
+            val current = tracks.firstOrNull { it.id == t.id }
+            if (current != null) t.copy(name = current.name) else t
         }
+        update(project.copy(bpm = snap.bpm, tracks = withNames, durationMs = durationFor(withNames, snap.bpm)))
+    }
 
     private fun durationFor(list: List<Track>, bpm: Int): Long {
         val end = list.flatMap { it.clips }.maxOfOrNull { it.endBar } ?: 0.0
@@ -631,8 +645,7 @@ class ProjectEditor(
 
     private fun commitTracks(newTracks: List<Track>) {
         endPatternEdit()
-        undoStack.add(project.tracks)
-        if (undoStack.size > 100) undoStack.removeAt(0)
+        pushUndo(snap())
         redoStack.clear()
         applyTracks(newTracks)
         refreshFlags()
