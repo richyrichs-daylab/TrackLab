@@ -15,8 +15,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Zip entpacken und löschen
         run: |
-          unzip -o update.zip
-          rm update.zip
+          for z in update*.zip; do
+            unzip -o "$z"
+            rm "$z"
+          done
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
