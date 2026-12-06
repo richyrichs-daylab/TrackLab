@@ -4,7 +4,9 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -1253,6 +1255,11 @@ private fun LoadingLayer(percent: Int) {
 private fun ProgressBar(percent: Int, modifier: Modifier = Modifier) {
     val colors = LocalAppColors.current
     val p = percent.coerceIn(0, 100)
+    val fill by animateFloatAsState(
+        targetValue = (p / 100f).coerceIn(0.02f, 1f),
+        animationSpec = tween(durationMillis = 400, easing = LinearEasing),
+        label = "fill"
+    )
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
@@ -1263,16 +1270,19 @@ private fun ProgressBar(percent: Int, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
-                .fillMaxWidth((p / 100f).coerceIn(0.02f, 1f))
+                .fillMaxWidth(fill)
                 .background(
                     Brush.horizontalGradient(listOf(Color(0xFFFFB3C7), Color(0xFFE8607A), Color(0xFF8E2C75)))
                 )
         )
-        Text(
-            text = "$p %",
-            color = colors.onBackground,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Black
-        )
+        // Die nächste Zahl wird weich eingeblendet, während die alte ausblendet
+        Crossfade(targetState = p, animationSpec = tween(durationMillis = 350), label = "pct") { shown ->
+            Text(
+                text = "$shown %",
+                color = colors.onBackground,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Black
+            )
+        }
     }
 }
