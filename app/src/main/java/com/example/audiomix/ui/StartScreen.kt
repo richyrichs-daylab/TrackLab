@@ -164,6 +164,7 @@ fun StartScreen(
                                 onExportClick = { onExport(project.id) }
                             )
                         }
+                        item { FlyingParrot(76.dp) }
                     }
                     Text(
                         text = "⚙️",

@@ -581,6 +581,7 @@ fun DesignedStart(
                         onExportClick = { onExport(project.id) }
                     )
                 }
+                item { FlyingParrot(u * 232f) }
             }
             Box(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(u * 260f),
