@@ -3,7 +3,7 @@ name: Update einspielen
 on:
   push:
     paths:
-      - 'update.zip'
+      - 'update*.zip'
 
 permissions:
   contents: write
