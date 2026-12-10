@@ -125,11 +125,13 @@ object DesignFonts {
     }
 }
 
-/** Ein kurzer, kräftiger Vibrations-Tick (Rattern des Zahnrads); unabhängig von der System-Einstellung für Touch-Feedback. */
-private fun gearTick(ctx: Context) {
+/** Rattern des Zahnrads: Öffnen (links herum) = harter Anschlag, weiches Ausklingen; Schließen (rechts herum) = weiches Anschwellen, harter Abschluss. */
+fun gearTick(ctx: Context, opening: Boolean) {
     try {
         val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
-        vib.vibrate(VibrationEffect.createOneShot(15L, 220))
+        val t = if (opening) longArrayOf(0L, 12L, 14L) else longArrayOf(0L, 14L, 12L)
+        val a = if (opening) intArrayOf(0, 255, 90) else intArrayOf(0, 90, 255)
+        vib.vibrate(VibrationEffect.createWaveform(t, a, -1))
     } catch (e: Exception) {
     }
 }
@@ -140,18 +142,19 @@ private fun playPiuuu(ctx: Context) {
         val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
         val t = ArrayList<Long>()
         val a = ArrayList<Int>()
-        val up = 35
+        val up = 47
         for (i in 0 until up) {
-            t.add(20L)
-            a.add(25 + 155 * i / (up - 1))
+            val x = i / (up - 1f)
+            t.add(15L)
+            a.add((8 + 100 * x * x).toInt())
         }
-        t.add(70L)
-        a.add(200)
-        val down = 45
+        t.add(60L)
+        a.add(125)
+        val down = 60
         for (i in 0 until down) {
             val f = 1f - i / (down - 1f)
-            t.add(20L)
-            a.add((180f * f * f).toInt())
+            t.add(15L)
+            a.add((105f * f * f * f).toInt().coerceAtLeast(1))
         }
         vib.vibrate(VibrationEffect.createWaveform(t.toLongArray(), a.toIntArray(), -1))
     } catch (e: Exception) {
@@ -174,7 +177,7 @@ class GearSpin(startVisible: Boolean) {
         rot.snapTo(0f)
         alpha.snapTo(1f)
         kotlinx.coroutines.coroutineScope {
-            launch { rot.animateTo(360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
+            launch { rot.animateTo(-360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
             launch { alpha.animateTo(0f, tween(NAV_FADE_MS, easing = LinearEasing)) }
         }
         busy = false
@@ -185,7 +188,7 @@ class GearSpin(startVisible: Boolean) {
         rot.snapTo(0f)
         alpha.snapTo(0f)
         kotlinx.coroutines.coroutineScope {
-            launch { rot.animateTo(-360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
+            launch { rot.animateTo(360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
             launch { alpha.animateTo(1f, tween(NAV_FADE_MS, easing = LinearEasing)) }
         }
         busy = false
@@ -261,20 +264,8 @@ fun DesignedStart(
         label = "orbitPhase"
     )
 
-    // ---------- Atomic: Rattern beim Drehen des Zahnrads (alle 15 Grad ein Tick) ----------
     val hapticsOn = LocalHapticsOn.current
     val animationsOn = LocalAnimationsOn.current
-    if (atomic) {
-        LaunchedEffect(gear) {
-            var last = 0
-            snapshotFlow { (kotlin.math.abs(gear.rot.value) / 15f).toInt() }.collect { step ->
-                if (hapticsOn && step != last && step != 0 && gear.busy) {
-                    gearTick(ctx)
-                }
-                last = step
-            }
-        }
-    }
 
     // ---------- Atomic: Explosion beim Klick auf das Atom ----------
     var blast by remember { mutableStateOf(false) }

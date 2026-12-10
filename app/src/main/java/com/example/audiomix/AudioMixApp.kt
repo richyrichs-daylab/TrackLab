@@ -54,8 +54,19 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     var whiteIn by remember { mutableStateOf(false) }
     var projects by remember { mutableStateOf(repo.loadAll()) }
 
+    var reloadToken by remember { mutableStateOf(0) }
     fun reload() {
+        reloadToken++
         projects = repo.loadAll()
+    }
+
+    // Laden im Hintergrund: Zurück-Tap reagiert sofort, Liste aktualisiert sich kurz danach
+    fun reloadAsync() {
+        val token = ++reloadToken
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { repo.loadAll() }
+            if (token == reloadToken) projects = list
+        }
     }
 
     val openProject = projects.firstOrNull { it.id == openProjectId }
@@ -63,8 +74,8 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
 
     BackHandler(enabled = currentScreen != "start") {
         spinIn = currentScreen == "settings"
-        reload()
         screen = "start"
+        reloadAsync()
     }
 
     AudioMixTheme(darkMode) {
@@ -113,8 +124,8 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 },
                 onClose = {
                     spinIn = true
-                    reload()
                     screen = "start"
+                    reloadAsync()
                 }
             )
 
@@ -131,8 +142,8 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 },
                 onClose = {
                     spinIn = false
-                    reload()
                     screen = "start"
+                    reloadAsync()
                 },
                 design = design
             ) }

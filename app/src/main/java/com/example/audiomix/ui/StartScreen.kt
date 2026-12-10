@@ -72,6 +72,17 @@ fun StartScreen(
     val gear = remember { GearSpin(startVisible = !spinIn) }
     val gearScope = rememberCoroutineScope()
     LaunchedEffect(Unit) { if (spinIn) gear.playIn() }
+    val hapticsOn = LocalHapticsOn.current
+    val gearCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(gear) {
+        var last = 0
+        androidx.compose.runtime.snapshotFlow { (kotlin.math.abs(gear.rot.value) / 20f).toInt() }.collect { step ->
+            if (hapticsOn && step != last && step != 0 && gear.busy) {
+                gearTick(gearCtx, gear.rot.value < 0f)
+            }
+            last = step
+        }
+    }
     val openSettings: () -> Unit = {
         if (!gear.busy) {
             gearScope.launch { gear.playOut() }
