@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+    <item android:drawable="@drawable/ic_stat_export_00" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_01" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_02" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_03" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_04" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_05" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_06" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_07" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_08" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_09" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_10" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_11" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_12" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_13" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_14" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_15" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_16" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_17" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_18" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_19" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_20" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_21" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_22" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_23" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_24" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_25" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_26" android:duration="70"/>
+    <item android:drawable="@drawable/ic_stat_export_27" android:duration="70"/>
+</animation-list>

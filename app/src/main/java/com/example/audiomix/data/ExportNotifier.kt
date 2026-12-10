@@ -9,6 +9,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.audiomix.MainActivity
+import com.example.audiomix.R
 import java.util.Random
 
 /** Fortschritts-Benachrichtigung beim Export mit "Abbrechen" und "Vorfreude" (Konfetti). */
@@ -26,11 +27,15 @@ object ExportNotifier {
     @Volatile private var running = false
     @Volatile private var confettiUntil = 0L
     @Volatile private var title = "Export"
+    private var lastP = -1
+    private var wasParty = false
 
     fun start(context: Context, fileName: String) {
         val ctx = context.applicationContext
         title = "Export: $fileName"
         confettiUntil = 0L
+        lastP = -1
+        wasParty = false
         running = true
         try {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -91,8 +96,8 @@ object ExportNotifier {
                     nm.cancel(NOTIF_ID)
                 } else {
                     val text = if (savedName != null) "Gespeichert in Downloads: $savedName" else "Export fehlgeschlagen"
-                    val b = base(ctx)
-                        .setContentTitle(if (savedName != null) "Export fertig 🎉" else "Export fehlgeschlagen")
+                    val b = base(ctx, if (savedName != null) R.drawable.ic_stat_done else R.drawable.ic_stat_export)
+                        .setContentTitle(if (savedName != null) "YES! Export fertig 🎉" else "Export fehlgeschlagen")
                         .setContentText(text)
                         .setOngoing(false)
                         .setAutoCancel(true)
@@ -113,13 +118,13 @@ object ExportNotifier {
         return sb.toString()
     }
 
-    private fun base(ctx: Context): NotificationCompat.Builder {
+    private fun base(ctx: Context, icon: Int = R.drawable.ic_stat_export): NotificationCompat.Builder {
         val open = PendingIntent.getActivity(
             ctx, 0, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setSmallIcon(icon)
             .setContentIntent(open)
     }
 
@@ -134,6 +139,9 @@ object ExportNotifier {
             if (!running) return
             val p = AudioImport.progress.get().coerceIn(0, 100)
             val party = System.currentTimeMillis() < confettiUntil
+            if (!party && p == lastP && !wasParty) return
+            lastP = p
+            wasParty = party
             val b = base(ctx)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

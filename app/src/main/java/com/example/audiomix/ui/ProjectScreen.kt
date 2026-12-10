@@ -892,6 +892,7 @@ fun ProjectScreen(
                                     if (error != null) Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
                                 },
                                 onCopy = { copyBlock(false) },
+                                onDuplicate = { editor.duplicateSelectedClip() },
                                 onCut = { copyBlock(true) },
                                 onStretch = { timeline.stretchMode = true },
                                 onStretchCancel = { cancelStretch() },

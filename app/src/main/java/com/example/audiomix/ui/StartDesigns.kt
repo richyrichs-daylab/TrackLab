@@ -304,34 +304,41 @@ private fun WaterSink(fx: DeleteFxData, u: Dp, font: FontFamily, textSize: TextU
 /** Dauer der Überblendung Start <-> Einstellungen und der Zahnrad-Drehung (ms). */
 const val NAV_FADE_MS = 700
 
-/** Zahnrad-Animation: einmal ganz drehen + aus-/einblenden. */
+/** Zahnrad-Animation: einmal ganz drehen + aus-/einblenden. Dauer = Überblendung (0 ms ohne Animationen). */
 class GearSpin(startVisible: Boolean) {
     val rot = Animatable(0f)
     val alpha = Animatable(if (startVisible) 1f else 0f)
     var busy = false
         private set
+    private var gen = 0
 
-    suspend fun playOut() {
-        if (busy) return
+    suspend fun playOut(ms: Int = NAV_FADE_MS) {
+        val g = ++gen
         busy = true
-        rot.snapTo(0f)
-        alpha.snapTo(1f)
-        kotlinx.coroutines.coroutineScope {
-            launch { rot.animateTo(-360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
-            launch { alpha.animateTo(0f, tween(NAV_FADE_MS, easing = LinearEasing)) }
+        try {
+            rot.snapTo(0f)
+            alpha.snapTo(1f)
+            kotlinx.coroutines.coroutineScope {
+                launch { rot.animateTo(-360f, tween(ms, easing = LinearEasing)) }
+                launch { alpha.animateTo(0f, tween(ms, easing = LinearEasing)) }
+            }
+        } finally {
+            if (g == gen) busy = false
         }
-        busy = false
     }
 
-    suspend fun playIn() {
+    suspend fun playIn(ms: Int = NAV_FADE_MS) {
+        val g = ++gen
         busy = true
-        rot.snapTo(0f)
-        alpha.snapTo(0f)
-        kotlinx.coroutines.coroutineScope {
-            launch { rot.animateTo(360f, tween(NAV_FADE_MS, easing = LinearEasing)) }
-            launch { alpha.animateTo(1f, tween(NAV_FADE_MS, easing = LinearEasing)) }
+        try {
+            rot.snapTo(0f)
+            kotlinx.coroutines.coroutineScope {
+                launch { rot.animateTo(360f, tween(ms, easing = LinearEasing)) }
+                launch { alpha.animateTo(1f, tween(ms, easing = LinearEasing)) }
+            }
+        } finally {
+            if (g == gen) busy = false
         }
-        busy = false
     }
 }
 
@@ -855,7 +862,8 @@ private fun DesignCard(
                 modifier = Modifier.clickable(onClick = onCopyClick).padding(6.dp).size(28.dp)
             )
             Spacer(Modifier.width(4.dp))
-            Image(
+            if (atomic) AtomicWasteBarrel(Modifier.clickable(onClick = onDeleteClick).padding(4.dp))
+            else Image(
                 painter = painterResource(R.drawable.ic_trash),
                 contentDescription = "Löschen",
                 modifier = Modifier.clickable(onClick = onDeleteClick).padding(6.dp).size(28.dp)

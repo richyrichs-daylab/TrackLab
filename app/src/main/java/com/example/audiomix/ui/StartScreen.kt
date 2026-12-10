@@ -71,7 +71,9 @@ fun StartScreen(
     var editingId by remember { mutableStateOf<String?>(null) }
     val gear = remember { GearSpin(startVisible = !spinIn) }
     val gearScope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { if (spinIn) gear.playIn() }
+    val animOn = LocalAnimationsOn.current
+    val navMs = if (animOn) NAV_FADE_MS else 0
+    LaunchedEffect(spinIn) { if (spinIn) gear.playIn(navMs) }
     val hapticsOn = LocalHapticsOn.current
     val gearCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(gear) {
@@ -85,7 +87,7 @@ fun StartScreen(
     }
     val openSettings: () -> Unit = {
         if (!gear.busy) {
-            gearScope.launch { gear.playOut() }
+            gearScope.launch { gear.playOut(navMs) }
             onOpenSettings()
         }
     }

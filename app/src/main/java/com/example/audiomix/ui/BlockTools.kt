@@ -38,6 +38,7 @@ fun BlockToolsBar(
     onMute: () -> Unit,
     onSplit: () -> Unit,
     onCopy: () -> Unit,
+    onDuplicate: () -> Unit,
     onCut: () -> Unit,
     onStretch: () -> Unit,
     onStretchCancel: () -> Unit,
@@ -59,28 +60,18 @@ fun BlockToolsBar(
             GradientSymbol(check = true, onClick = onStretchConfirm)
         } else {
             Icon(
-                painter = painterResource(R.drawable.ic_copy),
-                contentDescription = "Kopieren",
-                tint = colors.onBackground,
-                modifier = Modifier.size(28.dp).clickable(onClick = onCopy)
-            )
-            Icon(
-                painter = painterResource(if (clipMuted) R.drawable.ic_speaker_muted else R.drawable.ic_speaker),
-                contentDescription = "Block stummschalten",
-                tint = if (clipMuted) Color(0xFFE8607A) else colors.onBackground,
-                modifier = Modifier.size(28.dp).clickable(onClick = onMute)
-            )
-            Icon(
                 painter = painterResource(R.drawable.ic_scissors),
                 contentDescription = "Teilen",
                 tint = colors.onBackground,
                 modifier = Modifier.size(28.dp).clickable(onClick = onSplit)
             )
             Text(
-                text = "Ausschneiden",
+                text = "Aus-\nschneiden",
                 color = colors.onBackground,
                 fontSize = 15.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.clickable(onClick = onCut)
             )
             Text(
@@ -104,6 +95,24 @@ fun BlockToolsBar(
                     )
                     .clickable(onClick = onFade)
                     .padding(horizontal = 6.dp, vertical = 4.dp)
+            )
+            Icon(
+                painter = painterResource(if (clipMuted) R.drawable.ic_speaker_muted else R.drawable.ic_speaker),
+                contentDescription = "Block stummschalten",
+                tint = if (clipMuted) Color(0xFFE8607A) else colors.onBackground,
+                modifier = Modifier.size(28.dp).clickable(onClick = onMute)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_copy),
+                contentDescription = "Kopieren",
+                tint = colors.onBackground,
+                modifier = Modifier.size(28.dp).clickable(onClick = onCopy)
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_duplicate),
+                contentDescription = "Duplizieren",
+                tint = colors.onBackground,
+                modifier = Modifier.size(28.dp).clickable(onClick = onDuplicate)
             )
         }
     }

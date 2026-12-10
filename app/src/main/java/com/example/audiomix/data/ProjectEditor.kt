@@ -516,6 +516,18 @@ class ProjectEditor(
         commitTracks(newTracks)
     }
 
+    /** Fügt ein unabhängiges Duplikat des ausgewählten Blocks direkt dahinter ein (ohne Rückfrage). */
+    fun duplicateSelectedClip() {
+        val (track, clip) = selectedBlock() ?: return
+        val copy = clip.copy(
+            id = UUID.randomUUID().toString(),
+            startBar = clip.startBar + clip.lengthBar
+        )
+        commitTracks(
+            tracks.map { if (it.id == track.id) it.copy(clips = overwrite(it.clips, copy)) else it }
+        )
+    }
+
     fun duplicateTrack(trackId: String) {
         val index = tracks.indexOfFirst { it.id == trackId }
         if (index < 0) return

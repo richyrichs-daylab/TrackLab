@@ -10,6 +10,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.hypot
+import kotlin.math.sqrt
 import androidx.compose.ui.unit.dp
 
 /** Schrift der Projekt-Seite: null = Standard, im Atomic-Design Space Mono. */
@@ -115,6 +118,41 @@ fun AtomicPlay(playing: Boolean, modifier: Modifier = Modifier, color: Color = C
                 close()
             }
             drawPath(path, color)
+        }
+    }
+}
+
+/** Atomic-Atommüll-Container (Fass aus Rasterpunkten + Strahlungszeichen) für die Projektliste. */
+@Composable
+fun AtomicWasteBarrel(modifier: Modifier = Modifier, color: Color = Color.Black) {
+    Canvas(modifier.size(30.dp, 36.dp)) {
+        val s = size.width / 12f
+        val mid = size.width / 2f
+        val cy0 = size.height * 0.53f
+        val big = size.width * 0.26f
+        val gap = big + s * 0.9f
+        val rows = (size.height / s).toInt()
+        val top = (size.height - rows * s) / 2f
+        for (j in 0 until rows) {
+            val y = top + (j + 0.5f) * s
+            val rim = y < s * 1.3f || y > size.height - s * 1.3f
+            for (i in 0 until 12) {
+                val x = (i + 0.5f) * s
+                if (hypot(x - mid, y - cy0) < gap) continue
+                val t = (x - mid) / mid
+                val shade = sqrt(1f - t * t * 0.85f)
+                val r = s * 0.5f * (0.4f + 0.6f * shade) * (if (rim) 1f else 0.85f)
+                drawCircle(color, r, Offset(x, y))
+            }
+        }
+        val u = big / 5f
+        drawCircle(color, u, Offset(mid, cy0))
+        for (a in floatArrayOf(-120f, 0f, 120f)) {
+            drawArc(
+                color, a, 60f, false,
+                Offset(mid - 3.5f * u, cy0 - 3.5f * u), Size(7f * u, 7f * u),
+                style = Stroke(3f * u)
+            )
         }
     }
 }
