@@ -9,7 +9,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +62,7 @@ import kotlin.math.roundToInt
 private const val CELL_W_DP = 34
 private const val CELL_GAP_DP = 4
 private const val LANE_H_DP = 52
+private const val LANE_MIN_DP = 22f
 private const val HEADER_H_DP = 28
 private const val LABEL_W_DP = 160
 private val DEPTHS = intArrayOf(1, 2, 4, 8, 16, 32)
@@ -92,6 +96,17 @@ private val EFFECT_ICONS = intArrayOf(
     R.drawable.ic_drum,
     R.drawable.ic_drum,
     R.drawable.ic_drum,
+    R.drawable.ic_drum,
+    R.drawable.ic_whoosh1,
+    R.drawable.ic_whoosh2,
+    R.drawable.ic_mouse,
+    R.drawable.ic_pop,
+    R.drawable.ic_cashier,
+    R.drawable.ic_correct,
+    R.drawable.ic_wrong,
+    R.drawable.ic_beep,
+    R.drawable.ic_hat,
+    R.drawable.ic_glass,
     R.drawable.ic_drum
 )
 
@@ -137,6 +152,7 @@ fun PatternRoll(
     val startScroll = with(LocalDensity.current) {
         if (type == TrackType.SYNTH) (10 * LANE_H_DP).dp.roundToPx() else 0
     }
+    var laneDp by remember { mutableStateOf(LANE_H_DP.toFloat()) }
     val vScroll = remember(type) { ScrollState(startScroll) }
     val latestToggle = rememberUpdatedState(onToggle)
 
@@ -145,13 +161,32 @@ fun PatternRoll(
     val darkCell = colors.onBackground.copy(alpha = 0.17f)
 
     val totalWidth = (cells * (CELL_W_DP + CELL_GAP_DP)).dp
-    val canvasHeight = (HEADER_H_DP + laneCount * LANE_H_DP).dp
+    val canvasHeight = (HEADER_H_DP + laneCount * laneDp).dp
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(max = 250.dp)
             .background(colors.timelineBg)
+            // Zwei Finger senkrecht zusammenziehen: Zeilen schmaler (nie höher als Standard)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var prev = 0f
+                    do {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                        val down = ev.changes.filter { it.pressed }
+                        if (down.size >= 2) {
+                            val d = abs(down[0].position.y - down[1].position.y)
+                            if (prev > 20f && d > 20f) {
+                                laneDp = (laneDp * d / prev).coerceIn(LANE_MIN_DP, LANE_H_DP.toFloat())
+                            }
+                            prev = d
+                            ev.changes.forEach { it.consume() }
+                        } else prev = 0f
+                    } while (ev.changes.any { it.pressed })
+                }
+            }
     ) {
       Column {
         if (type == TrackType.SYNTH) {
@@ -200,17 +235,17 @@ fun PatternRoll(
                         val lane = Sounds.laneAtRow(type, row)
                         val name = names[lane]
                         Row(
-                            modifier = Modifier.height(LANE_H_DP.dp).padding(start = 10.dp),
+                            modifier = Modifier.height(laneDp.dp).padding(start = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                modifier = Modifier.size(30.dp).clip(CircleShape).background(Color.White),
+                                modifier = Modifier.size(minOf(30f, laneDp - 6f).dp).clip(CircleShape).background(Color.White),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
                                     painter = painterResource(laneIcon(type, lane)),
                                     contentDescription = null,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(minOf(22f, laneDp - 14f).coerceAtLeast(8f).dp)
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
@@ -232,11 +267,11 @@ fun PatternRoll(
                         modifier = Modifier
                             .width(totalWidth)
                             .height(canvasHeight)
-                            .pointerInput(cells, laneCount, depth) {
+                            .pointerInput(cells, laneCount, depth, laneDp) {
                                 detectTapGestures { off ->
                                     val cw = (CELL_W_DP + CELL_GAP_DP).dp.toPx()
                                     val headerH = HEADER_H_DP.dp.toPx()
-                                    val laneH = LANE_H_DP.dp.toPx()
+                                    val laneH = laneDp.dp.toPx()
                                     if (off.y >= headerH) {
                                         val row = ((off.y - headerH) / laneH).toInt()
                                         val cell = (off.x / cw).toInt()
@@ -250,7 +285,7 @@ fun PatternRoll(
                         val cw = (CELL_W_DP + CELL_GAP_DP).dp.toPx()
                         val cellW = CELL_W_DP.dp.toPx()
                         val headerH = HEADER_H_DP.dp.toPx()
-                        val laneH = LANE_H_DP.dp.toPx()
+                        val laneH = laneDp.dp.toPx()
 
                         // Taktzahlen (wie in der Taktzeile)
                         for (i in 0 until cells) {
@@ -279,7 +314,7 @@ fun PatternRoll(
                                 drawRoundRect(
                                     color,
                                     Offset(cell * cw, y),
-                                    Size(cellW, laneH - 6.dp.toPx()),
+                                    Size(cellW, (laneH - 6.dp.toPx()).coerceAtLeast(4.dp.toPx())),
                                     CornerRadius(6.dp.toPx())
                                 )
                             }

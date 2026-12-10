@@ -31,7 +31,7 @@ object Sounds {
 
     private val effectSet: Array<ShortArray> by lazy {
         arrayOf(
-            drum(1),
+            DrumSound.hit(RATE),
             DrumSound.hihat(RATE),
             FxSound.hihat2(RATE),
             FxSound.knaller(RATE),
@@ -44,12 +44,23 @@ object Sounds {
             drum(2),
             drum(3),
             drum(4),
-            drum(5)
+            drum(5),
+            sample("whoosh1"),
+            sample("whoosh2"),
+            sample("klick"),
+            sample("plopp"),
+            sample("kasse"),
+            sample("richtig"),
+            sample("falsch"),
+            sample("piep"),
+            sample("hut"),
+            sample("glas"),
+            drum(6)
         )
     }
 
     /** Reihenfolge der Effekt-Zeilen auf dem Bildschirm: alle Trommeln zuerst. */
-    private val effectOrder = intArrayOf(0, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8)
+    private val effectOrder = intArrayOf(0, 9, 10, 11, 12, 23, 1, 2, 3, 4, 5, 6, 7, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
 
     /** Tonzeile, die in der Bildschirm-Reihe [row] angezeigt wird. */
     fun laneAtRow(type: TrackType, row: Int): Int =
@@ -60,8 +71,10 @@ object Sounds {
         if (type == TrackType.SYNTH) synthOrder.indexOf(lane) else effectOrder.indexOf(lane)
 
     /** Lädt eine Aufnahme aus resources/sounds (16 Bit, Mono, 44,1 kHz). */
-    private fun drum(number: Int): ShortArray {
-        val bytes = Sounds::class.java.getResourceAsStream("/sounds/trommel$number.wav")
+    private fun drum(number: Int): ShortArray = sample("trommel$number")
+
+    private fun sample(name: String): ShortArray {
+        val bytes = Sounds::class.java.getResourceAsStream("/sounds/$name.wav")
             ?.use { it.readBytes() }
             // Datei fehlt: alter künstlicher Klang statt Absturz
             ?: return DrumSound.hit(RATE)
@@ -125,7 +138,10 @@ object Sounds {
             listOf(
                 "Trommel 1", "Hitsch", "Hitsch 2", "Knaller", "Händeklatschen",
                 "Fingerschnipsen", "Pen click", "Krach", "zzzzz",
-                "Trommel 2", "Trommel 3", "Trommel 4", "Trommel 5"
+                "Trommel 2", "Trommel 3", "Trommel 4", "Trommel 5",
+                "Whoosh", "Whoosh 2", "Mausklick", "Plopp", "Kasse",
+                "Richtig", "Falsch", "Piep", "Hut", "Glasbruch",
+                "Trommel 6"
             )
         }
 }
