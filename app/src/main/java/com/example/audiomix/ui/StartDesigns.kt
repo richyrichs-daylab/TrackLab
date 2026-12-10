@@ -5,6 +5,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -48,6 +49,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +78,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -158,6 +165,139 @@ private fun playPiuuu(ctx: Context) {
         }
         vib.vibrate(VibrationEffect.createWaveform(t.toLongArray(), a.toIntArray(), -1))
     } catch (e: Exception) {
+    }
+}
+
+/** Atomic-Löschen: harter Knall, dann dichtes Prasseln (Dots schießen nach außen), wird nicht schwächer und endet abrupt. */
+private fun playDeleteAtomic(ctx: Context) {
+    try {
+        val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+        val t = ArrayList<Long>()
+        val a = ArrayList<Int>()
+        t.add(0L); a.add(0)
+        t.add(40L); a.add(255)
+        val n = 60
+        for (i in 0 until n) {
+            t.add(5L); a.add(0)
+            t.add(11L); a.add(150 + 70 * i / n)
+        }
+        vib.vibrate(VibrationEffect.createWaveform(t.toLongArray(), a.toIntArray(), -1))
+    } catch (e: Exception) {
+    }
+}
+
+/** Water-Löschen: weiches "Plups" (kein Platscher), danach ein paar kleine Blasen. */
+private fun playDeleteWater(ctx: Context) {
+    try {
+        val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+        val t = longArrayOf(0, 10, 18, 40, 10, 70, 8, 90, 6)
+        val a = intArrayOf(0, 60, 140, 0, 80, 0, 55, 0, 38)
+        vib.vibrate(VibrationEffect.createWaveform(t, a, -1))
+    } catch (e: Exception) {
+    }
+}
+
+private class DeleteFxData(
+    val id: Int,
+    val project: Project,
+    val x: Float,
+    val y: Float,
+    val w: Int,
+    val h: Int
+)
+
+private var fxCounter = 0
+
+/** Atomic: die Zeile zerplatzt in tausende Dots, die gleichbleibend schnell nach außen schießen. */
+@Composable
+private fun AtomicBurst(fx: DeleteFxData, u: Dp, onDone: () -> Unit) {
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        p.animateTo(1f, tween(1100, easing = LinearEasing))
+        onDone()
+    }
+    val dots = remember {
+        val r = java.util.Random(fx.id * 31L + 5L)
+        List(2200) {
+            val sx = r.nextFloat()
+            val sy = r.nextFloat()
+            val ang = atan2((sy - 0.5f) * fx.h, (sx - 0.5f) * fx.w) + (r.nextFloat() - 0.5f) * 0.9f
+            floatArrayOf(sx, sy, ang, 0.7f + 1.3f * r.nextFloat(), 3f + r.nextFloat() * 6f, r.nextInt(3).toFloat())
+        }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val s = u.toPx()
+        val diag = hypot(size.width, size.height)
+        val q = p.value
+        val t = q * 1.1f
+        val alpha = if (q > 0.8f) ((1f - q) / 0.2f).coerceIn(0f, 1f) else 1f
+        for (d in dots) {
+            val dist = d[3] * diag * t
+            val x = fx.x + d[0] * fx.w + cos(d[2]) * dist
+            val y = fx.y + d[1] * fx.h + sin(d[2]) * dist
+            if (x < -20f || y < -20f || x > size.width + 20f || y > size.height + 20f) continue
+            val col = when (d[5].toInt()) {
+                0 -> AtomGrey
+                1 -> Color.Black
+                else -> Color(0xFFB4B4B4)
+            }
+            drawCircle(col.copy(alpha = alpha), d[4] * s, Offset(x, y))
+        }
+    }
+}
+
+/** Water: die Zeile versinkt mit einem "Plups" im Hintergrund, Blasen steigen auf. */
+@Composable
+private fun WaterSink(fx: DeleteFxData, u: Dp, font: FontFamily, textSize: TextUnit, onDone: () -> Unit) {
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        p.animateTo(1f, tween(750, easing = FastOutSlowInEasing))
+        onDone()
+    }
+    val bubbles = remember {
+        val r = java.util.Random(fx.id * 17L + 3L)
+        List(9) { floatArrayOf(0.15f + 0.7f * r.nextFloat(), 0.4f + 0.4f * r.nextFloat(), 0.6f + 0.8f * r.nextFloat(), 14f + 22f * r.nextFloat(), 0.3f * r.nextFloat()) }
+    }
+    val d = LocalDensity.current
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .offset { IntOffset(fx.x.roundToInt(), fx.y.roundToInt()) }
+                .size(with(d) { fx.w.toDp() }, with(d) { fx.h.toDp() })
+                .graphicsLayer {
+                    val q = p.value
+                    val k = 1f - 0.5f * q
+                    scaleX = k
+                    scaleY = k
+                    translationY = fx.h * 0.35f * q * q
+                    alpha = (1f - q).coerceIn(0f, 1f)
+                }
+        ) {
+            DesignCard(
+                project = fx.project, editing = false, atomic = false, u = u, font = font, textSize = textSize,
+                onOpen = {}, onStartEdit = {}, onCommit = {}, onCopyClick = {}, onDeleteClick = {}, onExportClick = {}
+            )
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val s = u.toPx()
+            val q = p.value
+            val cx = fx.x + fx.w / 2f
+            val cy = fx.y + fx.h / 2f
+            val rr = fx.w * (0.12f + 0.3f * q)
+            drawOval(
+                Color.White.copy(alpha = (1f - q).coerceIn(0f, 1f)),
+                Offset(cx - rr, cy - rr * 0.35f), Size(rr * 2f, rr * 0.7f), style = Stroke(4f * s)
+            )
+            for (b in bubbles) {
+                val lq = ((q - b[4]) / (1f - b[4])).coerceIn(0f, 1f)
+                if (lq <= 0f) continue
+                val bx = fx.x + b[0] * fx.w
+                val by = fx.y + b[1] * fx.h - b[2] * fx.h * lq
+                val al = (1f - lq) * 0.9f
+                drawCircle(Color.White.copy(alpha = al * 0.25f), b[3] * s, Offset(bx, by))
+                drawCircle(Color.White.copy(alpha = al), b[3] * s, Offset(bx, by), style = Stroke(2.5f * s))
+            }
+        }
     }
 }
 
@@ -266,6 +406,9 @@ fun DesignedStart(
 
     val hapticsOn = LocalHapticsOn.current
     val animationsOn = LocalAnimationsOn.current
+    val cardBounds = remember { HashMap<String, Pair<Offset, IntSize>>() }
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var effects by remember { mutableStateOf(listOf<DeleteFxData>()) }
 
     // ---------- Atomic: Explosion beim Klick auf das Atom ----------
     var blast by remember { mutableStateOf(false) }
@@ -305,7 +448,7 @@ fun DesignedStart(
         Modifier.background(Brush.verticalGradient(listOf(Color(0xFF00FFEE), Color(0xFF0094C7))))
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().then(bg)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().then(bg).onGloballyPositioned { rootOrigin = it.positionInWindow() }) {
         // 1 Einheit u = 1 Pixel des Design-Bildes (1220 Pixel Breite)
         val u = maxWidth / 1220f
         fun fs(v: Float): TextUnit = with(density) { (u * v).toSp() }
@@ -555,6 +698,9 @@ fun DesignedStart(
             ) {
                 items(projects, key = { it.id }) { project ->
                     DesignCard(
+                        modifier = Modifier
+                            .animateItem()
+                            .onGloballyPositioned { cardBounds[project.id] = it.positionInWindow() to it.size },
                         project = project,
                         editing = editingId == project.id,
                         atomic = atomic,
@@ -568,7 +714,18 @@ fun DesignedStart(
                             onRename(project.id, newName)
                         },
                         onCopyClick = { onCopyClick(project) },
-                        onDeleteClick = { onDeleteClick(project) },
+                        onDeleteClick = {
+                            if (hapticsOn) {
+                                if (atomic) playDeleteAtomic(ctx) else playDeleteWater(ctx)
+                            }
+                            val b = cardBounds[project.id]
+                            if (animationsOn && b != null) {
+                                effects = effects + DeleteFxData(
+                                    ++fxCounter, project, b.first.x - rootOrigin.x, b.first.y - rootOrigin.y, b.second.width, b.second.height
+                                )
+                            }
+                            onDeleteClick(project)
+                        },
                         onExportClick = { onExport(project.id) }
                     )
                 }
@@ -615,12 +772,22 @@ fun DesignedStart(
                 drawRect(Color.White.copy(alpha = whiteA.value))
             }
         }
+
+        // ---------- Löschen-Effekt (Atomic: Dots, Water: Versinken) ----------
+        effects.forEach { fx ->
+            key(fx.id) {
+                val done = { effects = effects.filter { it.id != fx.id } }
+                if (atomic) AtomicBurst(fx, u, done)
+                else WaterSink(fx, u, fredokaBold, fs(75f), done)
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DesignCard(
+    modifier: Modifier = Modifier,
     project: Project,
     editing: Boolean,
     atomic: Boolean,
@@ -645,7 +812,7 @@ private fun DesignCard(
     val glow = if (atomic) Color(0x55000000) else Color.White
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(u * 232f)
             .shadow(if (atomic) 8.dp else 14.dp, shape, ambientColor = glow, spotColor = glow)

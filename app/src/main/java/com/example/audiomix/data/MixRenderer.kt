@@ -408,7 +408,12 @@ class MixRenderer(
         if (lanes.size < 2 || pool != null) return
         val cores = Runtime.getRuntime().availableProcessors()
         val threads = minOf(lanes.size, maxOf(2, cores))
-        pool = java.util.concurrent.Executors.newFixedThreadPool(threads)
+        pool = java.util.concurrent.Executors.newFixedThreadPool(threads) { r ->
+            Thread {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_FOREGROUND)
+                r.run()
+            }
+        }
     }
 
     private fun renderLane(lane: Lane, startFrame: Long, count: Int, acc: IntArray) {

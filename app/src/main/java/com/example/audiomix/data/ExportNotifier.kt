@@ -16,7 +16,7 @@ object ExportNotifier {
     const val ACTION_CANCEL = "com.example.audiomix.EXPORT_CANCEL"
     const val ACTION_CONFETTI = "com.example.audiomix.EXPORT_CONFETTI"
     private const val CHANNEL = "export"
-    private const val NOTIF_ID = 4711
+    const val NOTIF_ID = 4711
     private const val CONFETTI_MS = 3500L
 
     private val lock = Any()
@@ -51,6 +51,30 @@ object ExportNotifier {
         }
         t.isDaemon = true
         t.start()
+    }
+
+    fun ensureChannel(context: Context) {
+        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Export", NotificationManager.IMPORTANCE_LOW)
+            )
+        } catch (e: Exception) {
+        }
+    }
+
+    /** Erste Benachrichtigung für den Foreground-Service. */
+    fun initial(context: Context): android.app.Notification {
+        val ctx = context.applicationContext
+        ensureChannel(ctx)
+        return base(ctx)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, 0, false)
+            .setContentTitle("Export")
+            .setContentText("0 %")
+            .addAction(0, "Abbrechen", action(ctx, 1, ACTION_CANCEL))
+            .build()
     }
 
     fun confetti() {

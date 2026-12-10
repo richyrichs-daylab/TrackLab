@@ -46,6 +46,7 @@ object Exporter {
         var resultName: String? = null
         cancelRequested = false
         cancelled = false
+        ExportService.begin(app)
         try {
             if (!renderer.prepare()) return null
             renderer.enableParallel()
@@ -102,6 +103,7 @@ object Exporter {
         } finally {
             AudioImport.progress.set(-1)
             renderer.close()
+            ExportService.end()
             if (notified) ExportNotifier.finish(app, resultName, cancelled)
         }
     }
