@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.example.audiomix.R
 import com.example.audiomix.data.AudioImport
 import com.example.audiomix.data.CELL_BASE
+import com.example.audiomix.data.PATTERN_RES
 import com.example.audiomix.data.Clip
 import com.example.audiomix.data.ProjectEditor
 import com.example.audiomix.data.Sounds
@@ -81,8 +82,8 @@ const val RULER_DP = 40
 const val ROW_DP = 84
 const val HEADER_DP = 64
 const val MIN_LINE_DP = 16
-const val MIN_BAR_DP = 24
-const val MAX_BAR_DP = 1024
+const val MIN_BAR_DP = 8
+const val MAX_BAR_DP = 2048
 
 private const val MODE_TRIM_START = 0
 private const val MODE_TRIM_END = 1
@@ -108,12 +109,13 @@ class TimelineState(initialBarPx: Float, private val density: Density) {
     var ghostClip by mutableStateOf<Clip?>(null)
     var stretchMode by mutableStateOf(false)
 
-    fun division(density: Density): Int {
+    /** Linien pro Takt: 64 ... 1, ganz weit herausgezoomt 0,5 (= alle 2 Takte, "2/1"). */
+    fun division(density: Density): Double {
         val minLinePx = with(density) { MIN_LINE_DP.dp.toPx() }
-        for (d in intArrayOf(32, 16, 8, 4, 2)) {
+        for (d in doubleArrayOf(64.0, 32.0, 16.0, 8.0, 4.0, 2.0, 1.0)) {
             if (barPx / d >= minLinePx) return d
         }
-        return 1
+        return 0.5
     }
 
     /** Wie weit man senkrecht höchstens scrollen kann (mit etwas freier Fläche unter der letzten Zeile). */
@@ -127,13 +129,13 @@ class TimelineState(initialBarPx: Float, private val density: Density) {
     fun clampedScrollY(rows: Int): Float = scrollY.coerceIn(0f, maxScrollY(rows))
 }
 
-fun snapBar(bar: Double, division: Int): Double =
+fun snapBar(bar: Double, division: Double): Double =
     (round(bar * division) / division).coerceAtLeast(0.0)
 
 /** Kürzen, Verlängern und Verschieben. */
-private fun computeGhost(t: DragTarget, deltaBars: Double, div: Int): Clip {
+private fun computeGhost(t: DragTarget, deltaBars: Double, div: Double): Clip {
     val c = t.clip
-    val minLen = 1.0 / 32.0
+    val minLen = 1.0 / 64.0
     return when (t.mode) {
         MODE_MOVE -> c.copy(startBar = snapBar(c.startBar + deltaBars, div))
 
@@ -168,8 +170,8 @@ private fun computeGhost(t: DragTarget, deltaBars: Double, div: Int): Clip {
 }
 
 /** Dehnen: Der Block wird kürzer oder länger, sein Tempo ändert sich entsprechend. */
-private fun computeStretchGhost(mode: Int, c: Clip, deltaBars: Double, div: Int): Clip {
-    val minLen = 1.0 / 32.0
+private fun computeStretchGhost(mode: Int, c: Clip, deltaBars: Double, div: Double): Clip {
+    val minLen = 1.0 / 64.0
     var len: Double
     if (mode == MODE_STRETCH_END) {
         val edge = snapBar(c.tileEnd + deltaBars, div)
@@ -197,10 +199,10 @@ private fun computeStretchGhost(mode: Int, c: Clip, deltaBars: Double, div: Int)
 }
 
 /** Wiederholen: Der Block wird bis zur Zugposition wiederholt. */
-private fun computeRepeatGhost(c: Clip, edgeBar: Double, div: Int): Clip {
+private fun computeRepeatGhost(c: Clip, edgeBar: Double, div: Double): Clip {
     val total = snapBar(edgeBar, div) - c.tileEnd
     if (total <= 1e-6) return c.copy(repeatCount = 0, repeatPartial = 0.0)
-    val count = ceil(total / c.lengthBar - 1e-9).toInt().coerceIn(1, 64)
+    val count = ceil(total / c.lengthBar - 1e-9).toInt().coerceAtLeast(1)
     val lastLen = total - (count - 1) * c.lengthBar
     val partial = if (lastLen >= c.lengthBar - 1e-6) 0.0 else lastLen
     return c.copy(repeatCount = count, repeatPartial = partial)
@@ -472,7 +474,7 @@ fun Timeline(
                 val barPx = state.barPx
                 val scroll = state.scrollPx
                 val div = state.division(this)
-                val step = barPx / div
+                val step = (barPx / div).toFloat()
                 val currentTracks = editor.tracks
                 val selectedIds = editor.selectedTrackIds
                 val sy = state.clampedScrollY(currentTracks.size)
@@ -505,7 +507,8 @@ fun Timeline(
                     if (currentTracks.isNotEmpty()) {
                         for (i in first..last) {
                             val x = i * step - scroll
-                            val isBar = i % div == 0
+                            val lineBar = i / div
+                            val isBar = abs(lineBar - kotlin.math.round(lineBar)) < 1e-6
                             drawLine(
                                 colors.line.copy(alpha = if (isBar) 0.55f else 0.25f),
                                 Offset(x, rowsTop - sy),
@@ -561,7 +564,7 @@ fun Timeline(
                                 )
                                 if (isPattern) {
                                     // gesetzte Felder der Musikrolle als kleine Striche
-                                    val cellBars = 1.0 / (32.0 * tile.stretch)
+                                    val cellBars = 1.0 / (PATTERN_RES * tile.stretch)
                                     val cellPx = (cellBars * barPx).toFloat()
                                     val bandH = (clipH - 16.dp.toPx()) / laneCount
                                     val tw = maxOf(2.dp.toPx(), cellPx * 0.7f)
@@ -682,12 +685,13 @@ fun Timeline(
                 val last = ceil((scroll + w) / step).toInt()
                 for (i in first..last) {
                     val x = i * step - scroll
-                    val isBar = i % div == 0
+                    val lineBar = i / div
+                    val isBar = abs(lineBar - kotlin.math.round(lineBar)) < 1e-6
                     val tickTop = if (isBar) handleH else handleH + rulerH * 0.6f
                     drawLine(colors.line, Offset(x, tickTop), Offset(x, rowsTop), if (isBar) 2f else 1f)
                     if (isBar && x > -40.dp.toPx() && x < w) {
                         val label = textMeasurer.measure(
-                            (i / div + 1).toString(),
+                            (Math.round(i / div) + 1).toString(),
                             style = TextStyle(color = colors.rulerText, fontSize = 15.sp, fontFamily = appFont)
                         )
                         drawText(label, topLeft = Offset(x + 4.dp.toPx(), handleH + 3.dp.toPx()))
@@ -861,7 +865,9 @@ private fun TrackBadge(track: Track, selected: Boolean) {
             contentAlignment = Alignment.Center
         ) {
             when (track.type) {
-                TrackType.AUDIO -> Text(
+                TrackType.AUDIO -> if (LocalAppFont.current != null) {
+                    AtomicVault(Modifier.size(30.dp).alpha(if (track.muted) 0.4f else 1f))
+                } else Text(
                     text = "📁",
                     fontSize = 22.sp,
                     modifier = Modifier.alpha(if (track.muted) 0.4f else 1f)

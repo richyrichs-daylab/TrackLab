@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.example.audiomix.data.AppHooks
 import com.example.audiomix.data.EditorCache
 import com.example.audiomix.data.ExportFormat
 import com.example.audiomix.data.Exporter
@@ -28,6 +30,7 @@ import com.example.audiomix.ui.AudioMixTheme
 import com.example.audiomix.ui.DesignFonts
 import com.example.audiomix.ui.LocalAnimationsOn
 import com.example.audiomix.ui.LocalAppFont
+import com.example.audiomix.ui.LocalFastTap
 import com.example.audiomix.ui.LocalHapticsOn
 import com.example.audiomix.ui.NAV_FADE_MS
 import com.example.audiomix.ui.ProjectScreen
@@ -46,42 +49,66 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
     var design by remember { mutableStateOf(settings.design) }
     var haptics by remember { mutableStateOf(settings.haptics) }
     var animations by remember { mutableStateOf(settings.animations) }
+    var fastTap by remember { mutableStateOf(settings.fastTap) }
     var exportFormat by remember { mutableStateOf(settings.exportFormat) }
     var screen by rememberSaveable { mutableStateOf("start") }
     var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     val mono = remember { DesignFonts.family(context, "spacemono") }
     var spinIn by remember { mutableStateOf(false) }
     var whiteIn by remember { mutableStateOf(false) }
-    var projects by remember { mutableStateOf(repo.loadAll()) }
+    // Liste im Speicher (nur Name, Datum, Dauer, BPM). Wird beim Start aus der winzigen Index-Datei gebaut.
+    var projects by remember { mutableStateOf(repo.loadList()) }
 
-    var reloadToken by remember { mutableStateOf(0) }
-    fun reload() {
-        reloadToken++
-        projects = repo.loadAll()
-    }
+    // Änderungen im Projekt werden erst nach 1 s Ruhe, beim Schließen oder beim Verlassen der App gespeichert
+    val pending = remember { java.util.concurrent.ConcurrentHashMap<String, com.example.audiomix.data.Project>() }
+    val ioLock = remember { Any() }
+    var saveJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-    // Laden im Hintergrund: Zurück-Tap reagiert sofort, Liste aktualisiert sich kurz danach
-    fun reloadAsync() {
-        val token = ++reloadToken
-        scope.launch {
-            val list = withContext(Dispatchers.IO) { repo.loadAll() }
-            if (token == reloadToken) projects = list
+    fun flushBlocking(list: List<com.example.audiomix.data.Project>) {
+        synchronized(ioLock) {
+            pending.keys.toList().forEach { id -> pending.remove(id)?.let { repo.save(it) } }
+            repo.saveIndex(list)
         }
     }
 
-    val openProject = projects.firstOrNull { it.id == openProjectId }
+    fun flushAsync() {
+        saveJob?.cancel()
+        val snapshot = projects
+        scope.launch(Dispatchers.IO) { flushBlocking(snapshot) }
+    }
+
+    DisposableEffect(Unit) {
+        AppHooks.onStop = { flushBlocking(projects) }
+        onDispose { AppHooks.onStop = null }
+    }
+
+    fun lightOf(p: com.example.audiomix.data.Project) = p.copy(tracks = emptyList())
+
+    fun closeToStart() {
+        projects = projects.sortedByDescending { it.lastModified }
+        flushAsync()
+    }
+
+    val openProject = if (screen == "project") {
+        remember(openProjectId) {
+            openProjectId?.let { id -> EditorCache.peek(id)?.project ?: repo.get(id) }
+        }
+    } else {
+        null
+    }
     val currentScreen = if (screen == "project" && openProject == null) "start" else screen
 
     BackHandler(enabled = currentScreen != "start") {
         spinIn = currentScreen == "settings"
         screen = "start"
-        reloadAsync()
+        closeToStart()
     }
 
     AudioMixTheme(darkMode) {
         CompositionLocalProvider(
             LocalHapticsOn provides haptics,
-            LocalAnimationsOn provides animations
+            LocalAnimationsOn provides animations,
+            LocalFastTap provides fastTap
         ) {
         AnimatedContent(
             targetState = currentScreen,
@@ -113,6 +140,11 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     haptics = it
                     settings.haptics = it
                 },
+                fastTapOn = fastTap,
+                onFastTapChange = {
+                    fastTap = it
+                    settings.fastTap = it
+                },
                 animationsOn = animations,
                 onAnimationsChange = {
                     animations = it
@@ -120,12 +152,13 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 },
                 onBackupRestored = {
                     EditorCache.clear()
-                    reload()
+                    pending.clear()
+                    projects = repo.loadList()
                 },
                 onClose = {
                     spinIn = true
                     screen = "start"
-                    reloadAsync()
+                    closeToStart()
                 }
             )
 
@@ -134,7 +167,31 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 LocalTextStyle provides (if (design == "atomic") LocalTextStyle.current.copy(fontFamily = mono) else LocalTextStyle.current)
             ) { ProjectScreen(
                 project = openProject!!,
-                onSave = { repo.save(it) },
+                onSave = { saved ->
+                    // Zwischenlager: erst nach 1 s ohne Änderung auf die Festplatte
+                    pending[saved.id] = saved
+                    projects = projects.map { p ->
+                        if (p.id == saved.id) {
+                            p.copy(
+                                name = saved.name,
+                                lastModified = saved.lastModified,
+                                durationMs = saved.durationMs,
+                                bpm = saved.bpm
+                            )
+                        } else {
+                            p
+                        }
+                    }
+                    saveJob?.cancel()
+                    saveJob = scope.launch {
+                        kotlinx.coroutines.delay(1000)
+                        withContext(Dispatchers.IO) {
+                            synchronized(ioLock) {
+                                pending.keys.toList().forEach { id -> pending.remove(id)?.let { repo.save(it) } }
+                            }
+                        }
+                    }
+                },
                 exportFormat = exportFormat,
                 onExportFormatChange = {
                     exportFormat = it
@@ -143,7 +200,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 onClose = {
                     spinIn = false
                     screen = "start"
-                    reloadAsync()
+                    closeToStart()
                 },
                 design = design
             ) }
@@ -154,7 +211,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 onNewProject = {
                     whiteIn = design == "atomic"
                     val project = repo.create()
-                    reload()
+                    projects = listOf(lightOf(project)) + projects
                     openProjectId = project.id
                     screen = "project"
                 },
@@ -164,19 +221,32 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     screen = "project"
                 },
                 onRename = { id, newName ->
-                    repo.rename(id, newName)
-                    reload()
+                    flushBlocking(projects)
+                    val renamed = repo.rename(id, newName)
+                    if (renamed != null) {
+                        EditorCache.peek(id)?.adopt(renamed)
+                        projects = projects.map { if (it.id == id) lightOf(renamed) else it }
+                            .sortedByDescending { it.lastModified }
+                        flushAsync()
+                    }
                 },
                 onCopy = { id ->
-                    repo.copy(id)
-                    reload()
+                    flushBlocking(projects)
+                    val copied = repo.copy(id)
+                    if (copied != null) {
+                        projects = (listOf(lightOf(copied)) + projects).sortedByDescending { it.lastModified }
+                        flushAsync()
+                    }
                 },
                 onDelete = { id ->
                     EditorCache.remove(id)
-                    repo.delete(id)
-                    reload()
+                    pending.remove(id)
+                    synchronized(ioLock) { repo.delete(id) }
+                    projects = projects.filter { it.id != id }
+                    flushAsync()
                 },
                 onExport = { id ->
+                    flushBlocking(projects)
                     val project = repo.get(id)
                     if (exportFormat == ExportFormat.MP3) {
                         Toast.makeText(

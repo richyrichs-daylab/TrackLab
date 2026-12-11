@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.example.audiomix.data.AppHooks
 import com.example.audiomix.data.ProjectRepository
 import com.example.audiomix.data.SettingsStore
 
@@ -28,5 +29,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             AudioMixApp(repo, settings)
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppHooks.onStop?.invoke()
     }
 }

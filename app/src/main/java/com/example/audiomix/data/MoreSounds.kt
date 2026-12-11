@@ -163,4 +163,39 @@ object FxSound {
         }
         return out
     }
+
+    /** Trommel 7: tiefer, langer 808-Subbass-Kick. */
+    fun kick808(rate: Int): ShortArray {
+        val length = (0.9 * rate).toInt()
+        val out = ShortArray(length)
+        var phase = 0.0
+        for (i in 0 until length) {
+            val t = i.toDouble() / rate
+            val freq = 42.0 + 110.0 * exp(-t * 22.0)
+            phase += 2.0 * PI * freq / rate
+            val attack = if (t < 0.003) t / 0.003 else 1.0
+            val env = attack * exp(-t * 4.2)
+            val v = (sin(phase) + 0.12 * sin(2.0 * phase)) * env * 0.95
+            out[i] = toShort(kotlin.math.tanh(v * 1.3))
+        }
+        return out
+    }
+
+    /** Trommel 8: kurzer, harter Techno-Kick mit Klick. */
+    fun kickPunch(rate: Int): ShortArray {
+        val length = (0.32 * rate).toInt()
+        val out = ShortArray(length)
+        val rnd = Random(8)
+        var phase = 0.0
+        for (i in 0 until length) {
+            val t = i.toDouble() / rate
+            val freq = 55.0 + 260.0 * exp(-t * 45.0)
+            phase += 2.0 * PI * freq / rate
+            val env = exp(-t * 13.0)
+            val click = if (t < 0.006) (rnd.nextDouble() * 2.0 - 1.0) * (1.0 - t / 0.006) * 0.5 else 0.0
+            val v = sin(phase) * env * 1.1 + click
+            out[i] = toShort(kotlin.math.tanh(v * 1.6) * 0.9)
+        }
+        return out
+    }
 }

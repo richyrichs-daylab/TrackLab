@@ -1,6 +1,7 @@
 package com.example.audiomix.ui
 
 import android.content.Context
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
@@ -132,12 +133,43 @@ object DesignFonts {
     }
 }
 
-/** Rattern des Zahnrads: Öffnen (links herum) = harter Anschlag, weiches Ausklingen; Schließen (rechts herum) = weiches Anschwellen, harter Abschluss. */
+/**
+ * Rattern des Zahnrads (ein Zahn = ein Tick). Öffnen (links herum) = harter Schlag, danach leichter Klick;
+ * Schließen (rechts herum) = leichter Klick, dann harter Schlag.
+ * Nutzt zuerst die fertig abgestimmten Effekte des Handys (kräftig und knackig), sonst lange, volle Impulse.
+ */
 fun gearTick(ctx: Context, opening: Boolean) {
     try {
         val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
-        val t = if (opening) longArrayOf(0L, 12L, 14L) else longArrayOf(0L, 14L, 12L)
-        val a = if (opening) intArrayOf(0, 255, 90) else intArrayOf(0, 90, 255)
+        if (!vib.hasVibrator()) return
+        if (Build.VERSION.SDK_INT >= 30 &&
+            vib.areAllPrimitivesSupported(
+                VibrationEffect.Composition.PRIMITIVE_CLICK,
+                VibrationEffect.Composition.PRIMITIVE_THUD
+            )
+        ) {
+            val c = VibrationEffect.startComposition()
+            if (opening) {
+                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1f)
+                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.6f, 20)
+            } else {
+                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.6f)
+                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1f, 20)
+            }
+            vib.vibrate(c.compose())
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            vib.vibrate(
+                VibrationEffect.createPredefined(
+                    if (opening) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK
+                )
+            )
+            return
+        }
+        // Ältere Handys: lange, volle Impulse (kurze unter ~20 ms spürt der Motor kaum)
+        val t = longArrayOf(0L, 28L, 12L, 18L)
+        val a = if (opening) intArrayOf(0, 255, 0, 120) else intArrayOf(0, 120, 0, 255)
         vib.vibrate(VibrationEffect.createWaveform(t, a, -1))
     } catch (e: Exception) {
     }
@@ -855,7 +887,8 @@ private fun DesignCard(
                 keyboardActions = KeyboardActions(onDone = { onCommit(text.text) }),
                 modifier = Modifier.weight(1f).focusRequester(focus)
             )
-            Image(
+            if (atomic) AtomicFission(Modifier.clickable(onClick = onCopyClick).padding(6.dp))
+            else Image(
                 painter = painterResource(R.drawable.ic_copy),
                 contentDescription = "Kopieren",
                 colorFilter = ColorFilter.tint(Color.Black),
@@ -869,7 +902,8 @@ private fun DesignCard(
                 modifier = Modifier.clickable(onClick = onDeleteClick).padding(6.dp).size(28.dp)
             )
             Spacer(Modifier.width(4.dp))
-            Text(
+            if (atomic) AtomicVault(Modifier.clickable(onClick = onExportClick).padding(3.dp))
+            else Text(
                 text = "📁",
                 fontSize = 28.sp,
                 modifier = Modifier.clickable(onClick = onExportClick).padding(6.dp)

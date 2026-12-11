@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audiomix.R
 import com.example.audiomix.data.CELL_BASE
+import com.example.audiomix.data.PATTERN_RES
 import com.example.audiomix.data.Clip
 import com.example.audiomix.data.Sounds
 import com.example.audiomix.data.TrackType
@@ -65,7 +66,7 @@ private const val LANE_H_DP = 52
 private const val LANE_MIN_DP = 22f
 private const val HEADER_H_DP = 28
 private const val LABEL_W_DP = 160
-private val DEPTHS = intArrayOf(1, 2, 4, 8, 16, 32)
+private val DEPTHS = doubleArrayOf(0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -118,7 +119,7 @@ private fun laneIcon(type: TrackType, lane: Int): Int =
     }
 
 /**
- * Die Musikrolle: wählbare Takttiefe (1 bis 1/32), gesetzte Felder sind pink.
+ * Die Musikrolle: wählbare Takttiefe (2/1 bis 1/64), gesetzte Felder sind pink.
  * Zeigt genau so viele Felder, wie der Block lang ist.
  */
 @Composable
@@ -129,24 +130,29 @@ fun PatternRoll(
     instrument: Int = 0,
     onInstrument: (Int) -> Unit = {},
     onToggle: (lane: Int, cell: Int) -> Unit,
-    overviewDivision: Int = 16,
+    overviewDivision: Double = 16.0,
     modifier: Modifier = Modifier
 ) {
+    val fast = LocalFastTap.current
     val colors = LocalAppColors.current
     val appFont = LocalAppFont.current
     val measurer = rememberTextMeasurer()
     val names = Sounds.laneNames(type, instrument)
     val laneCount = names.size
-    var depth by remember { mutableStateOf(overviewDivision.coerceIn(1, 32)) }
+    var depth by remember { mutableStateOf(overviewDivision.coerceIn(0.5, 64.0)) }
     fun nextDepth() {
         val i = DEPTHS.indexOf(depth)
         depth = DEPTHS[if (i < 0) 0 else (i + 1) % DEPTHS.size]
     }
-    val depthLabel = if (depth == 1) "1" else "1/$depth"
-    val step = 32 / depth
+    val depthLabel = when {
+        depth < 1.0 -> "2/1"
+        depth == 1.0 -> "1"
+        else -> "1/${depth.toInt()}"
+    }
+    val step = (PATTERN_RES / depth).roundToInt()
     val cells = maxOf(1, (clip.lengthBar * depth * clip.stretch).roundToInt())
     val cellBars = 1.0 / (depth * clip.stretch)
-    val groupSize = maxOf(1, depth / 4)
+    val groupSize = maxOf(1, (depth / 4).toInt())
     val hScroll = rememberScrollState()
     // Synth startet beim mittleren Bereich: die 10 höchsten Töne liegen darüber
     val startScroll = with(LocalDensity.current) {
@@ -201,7 +207,7 @@ fun PatternRoll(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(if (sel) Color.Black else colors.onBackground.copy(alpha = 0.12f))
-                            .clickable { onInstrument(i) }
+                            .fastClickable(fast) { onInstrument(i) }
                             .padding(horizontal = 16.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -267,8 +273,8 @@ fun PatternRoll(
                         modifier = Modifier
                             .width(totalWidth)
                             .height(canvasHeight)
-                            .pointerInput(cells, laneCount, depth, laneDp) {
-                                detectTapGestures { off ->
+                            .pointerInput(cells, laneCount, depth, laneDp, fast) {
+                                val onCellTap: (androidx.compose.ui.geometry.Offset) -> Unit = { off ->
                                     val cw = (CELL_W_DP + CELL_GAP_DP).dp.toPx()
                                     val headerH = HEADER_H_DP.dp.toPx()
                                     val laneH = laneDp.dp.toPx()
@@ -280,6 +286,7 @@ fun PatternRoll(
                                         }
                                     }
                                 }
+                                if (fast) detectFastTap(onCellTap) else detectTapGestures(onTap = onCellTap)
                             }
                     ) {
                         val cw = (CELL_W_DP + CELL_GAP_DP).dp.toPx()

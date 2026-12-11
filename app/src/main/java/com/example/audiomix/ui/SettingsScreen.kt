@@ -66,6 +66,8 @@ fun SettingsScreen(
     onDarkModeChange: (Boolean) -> Unit,
     hapticsOn: Boolean,
     onHapticsChange: (Boolean) -> Unit,
+    fastTapOn: Boolean,
+    onFastTapChange: (Boolean) -> Unit,
     animationsOn: Boolean,
     onAnimationsChange: (Boolean) -> Unit,
     onBackupRestored: () -> Unit,
@@ -117,7 +119,7 @@ fun SettingsScreen(
                 fontSize = SmallSp,
                 fontFamily = smallFont
             )
-            Switch(
+            if (atomic) AtomicRadToggle(checked, onChange) else Switch(
                 checked = checked,
                 onCheckedChange = onChange,
                 colors = SwitchDefaults.colors(
@@ -189,13 +191,16 @@ fun SettingsScreen(
 
             // ---- App-Icon (Tippen oder Gedrückthalten) ----
             Spacer(Modifier.height(16.dp))
-            val iconRes = listOf(R.drawable.app_icon_1, R.drawable.app_icon_2, R.drawable.app_icon_3, R.drawable.app_icon_4)
+            val iconRes = listOf(R.drawable.app_icon_1, R.drawable.app_icon_2, R.drawable.app_icon_3, R.drawable.app_icon_4, R.drawable.app_icon_5, R.drawable.app_icon_6)
             var activeIcon by remember { mutableStateOf(AppIcons.current(context)) }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            iconRes.chunked(4).forEachIndexed { rowIndex, rowIcons ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                iconRes.forEachIndexed { i, res ->
+                rowIcons.forEachIndexed { col, res ->
+                    val i = rowIndex * 4 + col
                     val choose = {
                         if (i != activeIcon) {
                             AppIcons.set(context, i)
@@ -217,6 +222,9 @@ fun SettingsScreen(
                             .combinedClickable(onClick = choose, onLongClick = choose)
                     )
                 }
+                repeat(4 - rowIcons.size) { Spacer(Modifier.weight(1f)) }
+            }
+            }
             }
 
             Spacer(Modifier.height(40.dp))
@@ -225,6 +233,7 @@ fun SettingsScreen(
             Heading("Funktionen")
             Spacer(Modifier.height(8.dp))
             SwitchRow("haptisches\nFeedback", hapticsOn, onHapticsChange)
+            SwitchRow("schnelles\nTippen ($RESPONSE_MS ms)", fastTapOn, onFastTapChange)
             SwitchRow("Animationen", animationsOn, onAnimationsChange)
 
             Spacer(Modifier.height(40.dp))

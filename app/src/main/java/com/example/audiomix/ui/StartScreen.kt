@@ -78,7 +78,7 @@ fun StartScreen(
     val gearCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(gear) {
         var last = 0
-        androidx.compose.runtime.snapshotFlow { (kotlin.math.abs(gear.rot.value) / 20f).toInt() }.collect { step ->
+        androidx.compose.runtime.snapshotFlow { (kotlin.math.abs(gear.rot.value) / 30f).toInt() }.collect { step ->
             if (hapticsOn && step != last && step != 0 && gear.busy) {
                 gearTick(gearCtx, gear.rot.value < 0f)
             }

@@ -17,6 +17,8 @@ object EditorCache {
         return ProjectEditor(project, onSave).also { editors[project.id] = it }
     }
 
+    fun peek(id: String): ProjectEditor? = editors[id]
+
     fun remove(id: String) {
         editors.remove(id)
     }

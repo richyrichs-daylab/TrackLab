@@ -1,6 +1,11 @@
 package com.example.audiomix.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.random.Random
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -154,5 +159,113 @@ fun AtomicWasteBarrel(modifier: Modifier = Modifier, color: Color = Color.Black)
                 style = Stroke(3f * u)
             )
         }
+    }
+}
+
+
+/** Atomic-Duplizieren: Kernspaltung. Ein Neutron trifft den Kern, zwei Bruchstücke fliegen auseinander. */
+@Composable
+fun AtomicFission(modifier: Modifier = Modifier, color: Color = Color.Black) {
+    Canvas(modifier.size(28.dp)) {
+        val k = size.minDimension / 100f
+        fun c(x: Float, y: Float) = Offset(x * k, y * k)
+        // Neutron mit Punktspur
+        drawCircle(color, 5f * k, c(8f, 50f))
+        for (x in floatArrayOf(19f, 27f, 35f)) drawCircle(color, 2.2f * k, c(x, 50f))
+        // Zwei Bruchstücke
+        drawCircle(color, 18f * k, c(62f, 27f))
+        drawCircle(color, 18f * k, c(62f, 73f))
+        // Frei werdende Neutronen
+        drawCircle(color, 4.5f * k, c(84f, 50f))
+        drawCircle(color, 3.5f * k, c(95f, 50f))
+        drawCircle(color, 3f * k, c(90f, 43f))
+        drawCircle(color, 3f * k, c(90f, 57f))
+    }
+}
+
+/** Atomic-Speichern: Atom (Kern + 3 Bahnen) im Tresor-Kreis mit Bolzen. */
+@Composable
+fun AtomicVault(modifier: Modifier = Modifier, color: Color = Color.Black) {
+    Canvas(modifier.size(34.dp)) {
+        val k = size.minDimension / 100f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        // Tresortür: dicker Ring + Bolzen
+        drawCircle(color, 47f * k, Offset(cx, cy), style = Stroke(6f * k))
+        for (i in 0 until 8) {
+            val a = Math.toRadians(i * 45.0 + 22.5)
+            drawCircle(
+                color, 3.2f * k,
+                Offset(cx + (38f * k) * Math.cos(a).toFloat(), cy + (38f * k) * Math.sin(a).toFloat())
+            )
+        }
+        // Atom: drei Bahnen
+        val rx = 29f * k
+        val ry = 11f * k
+        for (deg in floatArrayOf(0f, 60f, 120f)) {
+            rotate(deg, Offset(cx, cy)) {
+                drawOval(
+                    color, Offset(cx - rx, cy - ry), Size(rx * 2f, ry * 2f),
+                    style = Stroke(3.4f * k)
+                )
+            }
+        }
+        drawCircle(color, 6.5f * k, Offset(cx, cy))
+    }
+}
+
+/**
+ * Atomic-Schalter: dreckiges Labor-Gelb mit Strahlungszeichen.
+ * An = leuchtend gelb mit Schein, Aus = stumpf, dunkel und trüb.
+ */
+@Composable
+fun AtomicRadToggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(52.dp).clickable { onChange(!on) }) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val r = size.minDimension * 0.38f
+        val center = Offset(cx, cy)
+        val yellow = if (on) Color(0xFFD9AE0B) else Color(0xFF6F6A44)
+        val grime = Color(0xFF4A3A05)
+        val sign = if (on) Color(0xFF1B1706) else Color(0xFF26231A)
+
+        // Schein
+        if (on) {
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0x99E8C21A), Color(0x00E8C21A)),
+                    center, size.minDimension * 0.5f
+                ),
+                size.minDimension * 0.5f, center
+            )
+        }
+        // Scheibe + dunkler Rand
+        drawCircle(yellow, r, center)
+        drawCircle(Color(0xFF2B2406), r, center, style = Stroke(r * 0.09f))
+        // Trefoil: drei Flügel, Kernscheibe, Kern
+        val wing = Size(r * 1.7f, r * 1.7f)
+        val wingTop = Offset(cx - r * 0.85f, cy - r * 0.85f)
+        for (a in floatArrayOf(-120f, 0f, 120f)) {
+            drawArc(sign, a, 60f, true, wingTop, wing)
+        }
+        drawCircle(yellow, r * 0.36f, center)
+        drawCircle(sign, r * 0.22f, center)
+        // Dreck: Flecken, Schlieren, abgeriebene Stellen (immer gleich verteilt)
+        val rnd = Random(13)
+        repeat(16) {
+            val ang = rnd.nextDouble() * Math.PI * 2
+            val dist = r * 0.95f * Math.sqrt(rnd.nextDouble()).toFloat()
+            val p = Offset(cx + dist * Math.cos(ang).toFloat(), cy + dist * Math.sin(ang).toFloat())
+            drawCircle(grime.copy(alpha = 0.18f + rnd.nextFloat() * 0.3f), r * (0.04f + rnd.nextFloat() * 0.13f), p)
+        }
+        repeat(5) {
+            val x = cx + (rnd.nextFloat() * 1.5f - 0.75f) * r
+            val y0 = cy - r * 0.9f + rnd.nextFloat() * r * 0.4f
+            drawLine(
+                grime.copy(alpha = 0.35f), Offset(x, y0), Offset(x + r * 0.03f, y0 + r * (0.3f + rnd.nextFloat() * 0.5f)),
+                r * 0.05f, StrokeCap.Round
+            )
+        }
+        drawCircle(grime.copy(alpha = 0.28f), r * 0.97f, center, style = Stroke(r * 0.12f))
     }
 }

@@ -668,7 +668,7 @@ class MixRenderer(
         val clipTo = ((clip.startBar + clip.lengthBar) * framesPerBar).toLong() + RATE
         if (endFrame <= clipFrom || startFrame >= clipTo) return
         val hasFade = clip.fadeIn > 0.0 || clip.fadeOut > 0.0
-        val cellBars = 1.0 / (32.0 * clip.stretch)
+        val cellBars = 1.0 / (PATTERN_RES * clip.stretch)
         val blockEnd = clip.startBar + clip.lengthBar
         val g = gain / 100f
         for (code in clip.pattern) {

@@ -217,6 +217,10 @@ private fun ThreeDControl(pos: Int, onChange: (Int) -> Unit, modifier: Modifier 
 /** An/Aus-Schalter: pinker App-Farbverlauf, Knopf schwarz (bzw. weiß im dunklen Modus). */
 @Composable
 private fun FxToggle(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    if (LocalAppFont.current != null) {
+        AtomicRadToggle(on, onChange, modifier)
+        return
+    }
     val colors = LocalAppColors.current
     val gradient = Brush.horizontalGradient(
         listOf(Color(0xFFFFB3C7), Color(0xFFE8607A), Color(0xFF8E2C75))

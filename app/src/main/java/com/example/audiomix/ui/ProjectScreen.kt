@@ -5,6 +5,14 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
@@ -29,6 +37,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.composed
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -150,6 +161,8 @@ fun ProjectScreen(
     var playing by remember { mutableStateOf(false) }
     var restartKey by remember { mutableIntStateOf(0) }
     var plusMenu by remember { mutableStateOf(false) }
+    var bpmWheel by remember { mutableStateOf(false) }
+    var scrubbing by remember { mutableStateOf(false) }
     var formatMenu by remember { mutableStateOf(false) }
     var pendingBar by remember { mutableDoubleStateOf(0.0) }
     var volumeOpen by remember { mutableStateOf(false) }
@@ -160,7 +173,7 @@ fun ProjectScreen(
         while (true) {
             val v = AudioImport.progress.get()
             prepPercent = if (v >= 0) v else null
-            kotlinx.coroutines.delay(150)
+            kotlinx.coroutines.delay(10)
         }
     }
     var effectsOpen by remember { mutableStateOf(false) }
@@ -577,7 +590,11 @@ fun ProjectScreen(
     }
 
     val division = timeline.division(density)
-    val gridLabel = if (division == 1) "1" else "1/$division"
+    val gridLabel = when {
+        division < 1.0 -> "2/1"
+        division == 1.0 -> "1"
+        else -> "1/${division.toInt()}"
+    }
 
     // ---- Titelzeile: wird zweimal gebaut, damit Name und Pfeil über dem Lade-Glanz liegen können ----
     @Composable
@@ -585,6 +602,7 @@ fun ProjectScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .scrubBlur(scrubbing)
                 .padding(start = 16.dp, end = 8.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -635,13 +653,17 @@ fun ProjectScreen(
             }
 
             // Export-Format
-            Box(modifier = if (topLayer) Modifier.alpha(0f) else Modifier) {
+            Box(modifier = if (topLayer) Modifier.alpha(0f) else Modifier.swipeVertical(onDown = { formatMenu = true })) {
                 PillButton(
                     text = exportFormat.label,
                     onClick = { if (!topLayer) formatMenu = true }
                 )
                 if (!topLayer) {
-                    DropdownMenu(expanded = formatMenu, onDismissRequest = { formatMenu = false }) {
+                    DropdownMenu(
+                        expanded = formatMenu,
+                        onDismissRequest = { formatMenu = false },
+                        modifier = Modifier.swipeVertical(onUp = { formatMenu = false })
+                    ) {
                         ExportFormat.values().filter { it != exportFormat }.forEach { f ->
                             DropdownMenuItem(
                                 text = { Text(f.label) },
@@ -664,10 +686,11 @@ fun ProjectScreen(
         }
     }
 
+    val grayAmount by animateFloatAsState(if (scrubbing) 0.12f else 0f, tween(150), label = "scrubGray")
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(lerp(colors.background, Color(0xFF808080), grayAmount))
     ) {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
 
@@ -687,7 +710,7 @@ fun ProjectScreen(
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier
-                        .clickable(enabled = editor.canUndo) { editor.undo() }
+                        .scrubArrow(canStep = { editor.canUndo }, step = { editor.undo() }, onScrubbing = { scrubbing = it })
                         .padding(horizontal = 8.dp)
                 )
                 Text(
@@ -696,7 +719,7 @@ fun ProjectScreen(
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Black,
                     modifier = Modifier
-                        .clickable(enabled = editor.canRedo) { editor.redo() }
+                        .scrubArrow(canStep = { editor.canRedo }, step = { editor.redo() }, onScrubbing = { scrubbing = it })
                         .padding(horizontal = 8.dp)
                 )
                 Text(
@@ -743,18 +766,36 @@ fun ProjectScreen(
                         )
                     }
                 } else {
-                    PillButton(
-                        text = "${editor.project.bpm} bpm",
-                        onClick = { editingBpm = true },
-                        onLongClick = { editingBpm = true }
-                    )
+                    Box(modifier = Modifier.swipeVertical(onDown = { bpmWheel = true })) {
+                        PillButton(
+                            text = "${editor.project.bpm} bpm",
+                            onClick = { editingBpm = true },
+                            onLongClick = { editingBpm = true }
+                        )
+                        if (bpmWheel) {
+                            BpmWheel(
+                                current = editor.project.bpm,
+                                onConfirm = {
+                                    bpmWheel = false
+                                    startBpmChange(it)
+                                },
+                                onDismiss = { bpmWheel = false }
+                            )
+                        }
+                    }
                 }
 
-                PillButton(text = "ex.", onClick = { runExport(editor.project) })
+                Box(modifier = Modifier.scrubBlur(scrubbing)) {
+                    PillButton(text = "ex.", onClick = { runExport(editor.project) })
+                }
 
-                Box {
+                Box(modifier = Modifier.scrubBlur(scrubbing).swipeVertical(onDown = { plusMenu = true })) {
                     PlaceholderButton(label = "+", size = 44.dp, onClick = { plusMenu = true })
-                    DropdownMenu(expanded = plusMenu, onDismissRequest = { plusMenu = false }) {
+                    DropdownMenu(
+                        expanded = plusMenu,
+                        onDismissRequest = { plusMenu = false },
+                        modifier = Modifier.swipeVertical(onUp = { plusMenu = false })
+                    ) {
                         DropdownMenuItem(
                             text = { Text("Datei") },
                             onClick = {
@@ -768,6 +809,22 @@ fun ProjectScreen(
                             onClick = {
                                 plusMenu = false
                                 editor.addPatternClip(TrackType.EFFECT)
+                                rollOpen = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Mix 1") },
+                            onClick = {
+                                plusMenu = false
+                                editor.addPatternClip(TrackType.EFFECT, Sounds.MIX1)
+                                rollOpen = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Mix 2") },
+                            onClick = {
+                                plusMenu = false
+                                editor.addPatternClip(TrackType.EFFECT, Sounds.MIX2)
                                 rollOpen = true
                             }
                         )
@@ -964,6 +1021,7 @@ fun ProjectScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(150.dp)
+                        .scrubBlur(scrubbing)
                         .pointerInput(Unit) {
                             detectTapGestures {
                                 if (editor.selectedTrackIds.size == 1) editor.clearSelection()
@@ -1258,7 +1316,7 @@ private fun ProgressBar(percent: Int, modifier: Modifier = Modifier) {
     val p = percent.coerceIn(0, 100)
     val fill by animateFloatAsState(
         targetValue = (p / 100f).coerceIn(0.02f, 1f),
-        animationSpec = tween(durationMillis = 400, easing = LinearEasing),
+        animationSpec = tween(durationMillis = 60, easing = LinearEasing),
         label = "fill"
     )
     Box(
@@ -1277,13 +1335,97 @@ private fun ProgressBar(percent: Int, modifier: Modifier = Modifier) {
                 )
         )
         // Die nächste Zahl wird weich eingeblendet, während die alte ausblendet
-        Crossfade(targetState = p, animationSpec = tween(durationMillis = 350), label = "pct") { shown ->
+        Crossfade(targetState = p, animationSpec = tween(durationMillis = 60), label = "pct") { shown ->
             Text(
                 text = "$shown %",
                 color = colors.onBackground,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Black
             )
+        }
+    }
+}
+
+
+/** Nach unten ziehen = Fenster öffnen, nach oben schieben = schließen (Tippen bleibt unberührt). */
+private fun Modifier.swipeVertical(onDown: (() -> Unit)? = null, onUp: (() -> Unit)? = null): Modifier = composed {
+    val down = rememberUpdatedState(onDown)
+    val up = rememberUpdatedState(onUp)
+    pointerInput(Unit) {
+        val threshold = 20.dp.toPx()
+        var total = 0f
+        detectVerticalDragGestures(
+            onDragStart = { total = 0f },
+            onVerticalDrag = { _, delta -> total += delta },
+            onDragEnd = {
+                if (total > threshold) down.value?.invoke() else if (total < -threshold) up.value?.invoke()
+            }
+        )
+    }
+}
+
+
+/** Beim Gedrückthalten von Rückgängig/Wiederholen: oberer Bereich unscharf und blasser (ab Android 12 mit Blur). */
+@Composable
+private fun Modifier.scrubBlur(active: Boolean): Modifier {
+    val radius by animateDpAsState(if (active) 10.dp else 0.dp, tween(150), label = "scrubBlur")
+    val alpha by animateFloatAsState(if (active) 0.55f else 1f, tween(150), label = "scrubAlpha")
+    return (if (radius > 0.dp) this.blur(radius) else this).alpha(alpha)
+}
+
+/**
+ * Pfeil für Rückgängig/Wiederholen: Tippen = ein Schritt, Gedrückthalten = Zurück-/Vorspulen
+ * (immer schneller, bis nichts mehr da ist oder losgelassen wird).
+ */
+@Composable
+private fun Modifier.scrubArrow(canStep: () -> Boolean, step: () -> Unit, onScrubbing: (Boolean) -> Unit): Modifier {
+    val scope = rememberCoroutineScope()
+    val can = rememberUpdatedState(canStep)
+    val doStep = rememberUpdatedState(step)
+    val scrub = rememberUpdatedState(onScrubbing)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            val slop = viewConfiguration.touchSlop
+            val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                    if (change == null || change.changedToUp()) {
+                        change?.consume()
+                        return@withTimeoutOrNull true
+                    }
+                    if ((change.position - down.position).getDistance() > slop) return@withTimeoutOrNull false
+                }
+                @Suppress("UNREACHABLE_CODE")
+                false
+            }
+            when (early) {
+                true -> if (can.value()) doStep.value()
+                false -> Unit
+                null -> {
+                    if (!can.value()) return@awaitEachGesture
+                    val job = scope.launch {
+                        scrub.value(true)
+                        var wait = 320L
+                        while (can.value()) {
+                            doStep.value()
+                            delay(wait)
+                            wait = (wait * 0.82).toLong().coerceAtLeast(35L)
+                        }
+                    }
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null || change.changedToUp()) {
+                            change?.consume()
+                            break
+                        }
+                    }
+                    job.cancel()
+                    scrub.value(false)
+                }
+            }
         }
     }
 }

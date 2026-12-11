@@ -55,12 +55,37 @@ object Sounds {
             sample("piep"),
             sample("hut"),
             sample("glas"),
-            drum(6)
+            drum(6),
+            FxSound.kick808(RATE),
+            FxSound.kickPunch(RATE)
+        )
+    }
+
+    private fun mix(vararg lanes: Pair<Int, IntArray>): Set<Int> =
+        lanes.flatMap { (lane, cells) -> cells.map { lane * CELL_BASE + it * (PATTERN_RES / 32) } }.toSet()
+
+    /** Fertiges Muster "Mix 1" (hier in 32 Feldern pro Takt gedacht, 1/8 = 4 Felder). */
+    val MIX1: Set<Int> by lazy {
+        mix(
+            0 to intArrayOf(0, 8, 16, 24),  // Trommel 1: jedes 1/4
+            2 to intArrayOf(4),             // Hitsch 2: 2. 1/8
+            4 to intArrayOf(12),            // Händeklatschen: 4. 1/8
+            10 to intArrayOf(28)            // Trommel 3: 8. 1/8
+        )
+    }
+
+    /** Fertiges Muster "Mix 2". */
+    val MIX2: Set<Int> by lazy {
+        mix(
+            0 to intArrayOf(0, 8, 16, 24),  // Trommel 1: jedes 1/4
+            23 to intArrayOf(12),           // Trommel 6: 4. 1/8
+            15 to intArrayOf(20, 28),       // Mausklick: 6. und 8. 1/8
+            16 to intArrayOf(30)            // Plopp: 16. 1/16
         )
     }
 
     /** Reihenfolge der Effekt-Zeilen auf dem Bildschirm: alle Trommeln zuerst. */
-    private val effectOrder = intArrayOf(0, 9, 10, 11, 12, 23, 1, 2, 3, 4, 5, 6, 7, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
+    private val effectOrder = intArrayOf(0, 9, 10, 11, 12, 23, 24, 25, 1, 2, 3, 4, 5, 6, 7, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
 
     /** Tonzeile, die in der Bildschirm-Reihe [row] angezeigt wird. */
     fun laneAtRow(type: TrackType, row: Int): Int =
@@ -141,7 +166,7 @@ object Sounds {
                 "Trommel 2", "Trommel 3", "Trommel 4", "Trommel 5",
                 "Whoosh", "Whoosh 2", "Mausklick", "Plopp", "Kasse",
                 "Richtig", "Falsch", "Piep", "Hut", "Glasbruch",
-                "Trommel 6"
+                "Trommel 6", "Trommel 7", "Trommel 8"
             )
         }
 }

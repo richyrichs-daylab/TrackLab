@@ -108,7 +108,9 @@ fun BlockToolsBar(
                 tint = colors.onBackground,
                 modifier = Modifier.size(28.dp).clickable(onClick = onCopy)
             )
-            Icon(
+            if (LocalAppFont.current != null) {
+                AtomicFission(Modifier.clickable(onClick = onDuplicate), colors.onBackground)
+            } else Icon(
                 painter = painterResource(R.drawable.ic_duplicate),
                 contentDescription = "Duplizieren",
                 tint = colors.onBackground,

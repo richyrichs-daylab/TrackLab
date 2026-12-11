@@ -18,6 +18,12 @@ class SettingsStore(context: Context) {
             prefs.edit().putBoolean("haptics", value).apply()
         }
 
+    var fastTap: Boolean
+        get() = prefs.getBoolean("fastTap", true)
+        set(value) {
+            prefs.edit().putBoolean("fastTap", value).apply()
+        }
+
     var animations: Boolean
         get() = prefs.getBoolean("animations", true)
         set(value) {

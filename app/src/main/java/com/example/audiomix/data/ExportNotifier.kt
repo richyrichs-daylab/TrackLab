@@ -48,7 +48,7 @@ object ExportNotifier {
             while (running) {
                 postProgress(ctx)
                 try {
-                    Thread.sleep(250)
+                    Thread.sleep(10)
                 } catch (e: InterruptedException) {
                     return@Thread
                 }

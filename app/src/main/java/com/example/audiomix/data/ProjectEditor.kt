@@ -318,8 +318,8 @@ class ProjectEditor(
     // ---------- Blöcke und Zeilen ----------
 
     /** Legt einen leeren Effekt- oder Synth-Block (1 Takt) am Cursor an und wählt ihn aus. */
-    fun addPatternClip(type: TrackType) {
-        val clip = Clip(UUID.randomUUID().toString(), cursorBar, 1.0)
+    fun addPatternClip(type: TrackType, pattern: Set<Int> = emptySet()) {
+        val clip = Clip(UUID.randomUUID().toString(), cursorBar, 1.0, pattern = pattern)
         val trackId = insertClip(type, clip)
         selectedTrackIds = listOf(trackId)
         selectedClipId = clip.id
@@ -395,23 +395,11 @@ class ProjectEditor(
     /** Teilt den ausgewählten Block am Cursor. Gibt eine Fehlermeldung zurück oder null. */
     fun splitSelectedClip(): String? {
         val (track, clip) = selectedBlock() ?: return "Erst einen Block auswählen"
-        val tiles = clip.tiles(true)
         val cursor = cursorBar
-        val target = tiles.firstOrNull { cursor > it.startBar + 1e-6 && cursor < it.endBar - 1e-6 }
-            ?: return "Der Cursor muss im ausgewählten Block stehen"
-
-        val k = ((cursor - target.startBar) * 32.0 * target.stretch).roundToInt()
-        val (leftPattern, rightPattern) = splitPattern(target.pattern, k)
-        val left = target.copy(lengthBar = cursor - target.startBar, pattern = leftPattern, fadeOut = 0.0)
-        val right = target.copy(
-            id = UUID.randomUUID().toString(),
-            startBar = cursor,
-            lengthBar = target.endBar - cursor,
-            offsetBar = target.offsetBar + (cursor - target.startBar),
-            pattern = rightPattern,
-            fadeIn = 0.0
-        )
-        val parts = tiles.flatMap { if (it.id == target.id) listOf(left, right) else listOf(it) }
+        if (!(cursor > clip.startBar + 1e-6 && cursor < clip.endBar - 1e-6)) {
+            return "Der Cursor muss im ausgewählten Block stehen"
+        }
+        val parts = splitGroup(clip, cursor)
         commitTracks(
             tracks.map { t ->
                 if (t.id == track.id) {
@@ -421,8 +409,115 @@ class ProjectEditor(
                 }
             }
         )
-        selectedClipId = left.id
+        selectedClipId = parts.last { it.startBar < cursor - 1e-9 }.id
         return null
+    }
+
+    /** Fasst die Abteile [from, to) eines Blocks wieder zu einem Block mit Kopien zusammen (der erste ist der Ursprung). */
+    private fun regroup(tiles: List<Clip>, from: Int, to: Int): Clip {
+        val head = tiles[from]
+        val count = to - from - 1
+        val last = tiles[to - 1]
+        val partial = if (count > 0 && last.lengthBar < head.lengthBar - 1e-6) last.lengthBar else 0.0
+        return head.copy(repeatCount = count, repeatPartial = partial, groupStart = -1.0, groupEnd = -1.0)
+    }
+
+    /**
+     * Teilt einen Block samt Kopien am Cursor.
+     * - Mitten in einem Abteil: davor bleibt alles unverändert (eigener Block), das Abteil wird in zwei Teile
+     *   geteilt, die Abteile danach werden zu einem neuen Ursprungsblock mit seinen Kopien.
+     * - Genau zwischen zwei Abteilen: davor bleibt unverändert, das folgende Abteil wird der neue Ursprung.
+     */
+    private fun splitGroup(clip: Clip, cursor: Double): List<Clip> {
+        val tiles = clip.tiles(true)
+        val n = tiles.size
+        val inside = tiles.indexOfFirst { cursor > it.startBar + 1e-6 && cursor < it.endBar - 1e-6 }
+        if (inside >= 0) {
+            val t = tiles[inside]
+            val k = ((cursor - t.startBar) * PATTERN_RES * t.stretch).roundToInt()
+            val (leftPattern, rightPattern) = splitPattern(t.pattern, k)
+            val before = if (inside > 0) regroup(tiles, 0, inside).copy(fadeOut = 0.0) else null
+            val after = if (inside < n - 1) regroup(tiles, inside + 1, n).copy(fadeIn = 0.0) else null
+            val left = t.copy(
+                lengthBar = cursor - t.startBar,
+                pattern = leftPattern,
+                fadeIn = if (inside == 0) clip.fadeIn else 0.0,
+                fadeOut = 0.0,
+                groupStart = -1.0,
+                groupEnd = -1.0
+            )
+            val right = t.copy(
+                id = UUID.randomUUID().toString(),
+                startBar = cursor,
+                lengthBar = t.endBar - cursor,
+                offsetBar = t.offsetBar + (cursor - t.startBar),
+                pattern = rightPattern,
+                fadeIn = 0.0,
+                fadeOut = if (after == null) clip.fadeOut else 0.0,
+                groupStart = -1.0,
+                groupEnd = -1.0
+            )
+            return listOfNotNull(before, left, right, after)
+        }
+        val j = tiles.indexOfFirst { abs(it.startBar - cursor) < 1e-6 }
+        if (j <= 0) return listOf(clip)
+        return listOf(
+            regroup(tiles, 0, j).copy(fadeOut = 0.0),
+            regroup(tiles, j, n).copy(fadeIn = 0.0)
+        )
+    }
+
+    /**
+     * Ein Block liegt über einer Gruppe aus Block + Kopien [s, e): gleiche Regeln wie beim Teilen.
+     * Davorliegende Abteile bleiben eine Gruppe, angeschnittene Abteile werden einzeln,
+     * dahinterliegende Abteile werden eine neue Gruppe mit dem ersten als Ursprung.
+     */
+    private fun overwriteGroup(original: Clip, s: Double, e: Double): List<Clip> {
+        val tiles = original.tiles(true)
+        val n = tiles.size
+        var nb = 0
+        while (nb < n && tiles[nb].endBar <= s + 1e-9) nb++
+        var na = n
+        while (na > 0 && tiles[na - 1].startBar >= e - 1e-9) na--
+        val out = ArrayList<Clip>()
+        if (nb > 0) out.add(regroup(tiles, 0, nb).copy(fadeOut = 0.0))
+        for (i in nb until minOf(na, n)) {
+            val c = tiles[i]
+            if (c.startBar < s) {
+                out.add(
+                    c.copy(
+                        lengthBar = s - c.startBar,
+                        fadeIn = if (i == 0) c.fadeIn else 0.0,
+                        fadeOut = 0.0,
+                        groupStart = -1.0,
+                        groupEnd = -1.0
+                    )
+                )
+            }
+            if (c.endBar > e) {
+                val cut = e - c.startBar
+                val rightPattern = if (c.pattern.isEmpty()) {
+                    c.pattern
+                } else {
+                    splitPattern(c.pattern, (cut * PATTERN_RES * c.stretch).roundToInt()).second
+                }
+                out.add(
+                    c.copy(
+                        id = if (c.startBar < s) UUID.randomUUID().toString() else c.id,
+                        startBar = e,
+                        lengthBar = c.endBar - e,
+                        offsetBar = c.offsetBar + cut,
+                        pattern = rightPattern,
+                        fadeIn = 0.0,
+                        fadeOut = if (i == n - 1) c.fadeOut else 0.0,
+                        groupStart = -1.0,
+                        groupEnd = -1.0
+                    )
+                )
+            }
+        }
+        if (na < n) out.add(regroup(tiles, na, n).copy(fadeIn = 0.0))
+        return out
     }
 
     private fun splitPattern(p: Set<Int>, k: Int): Pair<Set<Int>, Set<Int>> {
@@ -516,12 +611,16 @@ class ProjectEditor(
         commitTracks(newTracks)
     }
 
-    /** Fügt ein unabhängiges Duplikat des ausgewählten Blocks direkt dahinter ein (ohne Rückfrage). */
+    /**
+     * Fügt ein unabhängiges Duplikat des ausgewählten Blocks direkt dahinter ein (ohne Rückfrage).
+     * Original und seine zusammenhängenden Kopien zählen als 1 gemeinsamer Block: das Duplikat
+     * (samt Wiederholungen) kommt hinter die ganze Gruppe.
+     */
     fun duplicateSelectedClip() {
         val (track, clip) = selectedBlock() ?: return
         val copy = clip.copy(
             id = UUID.randomUUID().toString(),
-            startBar = clip.startBar + clip.lengthBar
+            startBar = clip.endBar
         )
         commitTracks(
             tracks.map { if (it.id == track.id) it.copy(clips = overwrite(it.clips, copy)) else it }
@@ -621,8 +720,12 @@ class ProjectEditor(
                 result.add(original)
                 continue
             }
-            // überschriebene Wiederholungen werden zu einzelnen Blöcken
-            val parts = if (original.repeatCount > 0) original.tiles(true) else listOf(original)
+            // Block mit Kopien: gleiche Regeln wie beim Teilen
+            if (original.repeatCount > 0) {
+                result.addAll(overwriteGroup(original, s, e))
+                continue
+            }
+            val parts = listOf(original)
             for (c in parts) {
                 if (c.endBar <= s || c.startBar >= e) {
                     result.add(c)
@@ -636,7 +739,7 @@ class ProjectEditor(
                     val rightPattern = if (c.pattern.isEmpty()) {
                         c.pattern
                     } else {
-                        splitPattern(c.pattern, (cut * 32.0 * c.stretch).roundToInt()).second
+                        splitPattern(c.pattern, (cut * PATTERN_RES * c.stretch).roundToInt()).second
                     }
                     result.add(
                         c.copy(
