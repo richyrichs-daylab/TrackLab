@@ -141,7 +141,7 @@ fun PatternRoll(
     val laneCount = names.size
     var depth by remember { mutableStateOf(overviewDivision.coerceIn(0.5, 64.0)) }
     fun nextDepth() {
-        val i = DEPTHS.indexOf(depth)
+        val i = DEPTHS.indexOfFirst { it == depth }
         depth = DEPTHS[if (i < 0) 0 else (i + 1) % DEPTHS.size]
     }
     val depthLabel = when {
