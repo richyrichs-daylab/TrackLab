@@ -6,12 +6,12 @@ import android.content.pm.PackageManager
 
 /** Wechselt das App-Icon über Aliase, ohne die App zu schließen. */
 object AppIcons {
-    const val COUNT = 8
+    const val COUNT = 9
 
     private fun alias(context: Context, index: Int) =
         ComponentName(context, "com.example.audiomix.IconAlias${index + 1}")
 
-    /** Index (0 bis 7) des aktuell aktiven Icons. */
+    /** Index (0 bis 8) des aktuell aktiven Icons. */
     fun current(context: Context): Int {
         val pm = context.packageManager
         for (i in 0 until COUNT) {

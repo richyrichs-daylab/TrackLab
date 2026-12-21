@@ -659,7 +659,10 @@ fun ProjectScreen(
                     )
                 }
             }
-            CoverIcon(onClick = { if (!topLayer) coverOpen = true })
+            CoverIcon(
+                onClick = { if (!topLayer) coverOpen = true },
+                modifier = Modifier.swipeVertical(onDown = { if (!topLayer) coverOpen = true })
+            )
         }
         }
     }
@@ -689,55 +692,70 @@ Unmirrored {
                         onDismissRequest = { plusMenu = false },
                         modifier = Modifier.swipeVertical(onUp = { plusMenu = false })
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Datei") },
-                            onClick = {
-                                plusMenu = false
-                                pendingBar = editor.cursorBar
-                                picker.launch(arrayOf("audio/*", "application/ogg"))
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Effekt") },
-                            onClick = {
-                                plusMenu = false
-                                editor.addPatternClip(TrackType.EFFECT)
-                                rollOpen = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Mix 1") },
-                            onClick = {
-                                plusMenu = false
-                                editor.addPatternClip(TrackType.EFFECT, Sounds.MIX1)
-                                rollOpen = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Mix 2") },
-                            onClick = {
-                                plusMenu = false
-                                editor.addPatternClip(TrackType.EFFECT, Sounds.MIX2)
-                                rollOpen = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Synth") },
-                            onClick = {
-                                plusMenu = false
-                                editor.addPatternClip(TrackType.SYNTH)
-                                rollOpen = true
-                            }
-                        )
+                        // Nur anbieten, was in die ausgewählte Zeile passt (ohne Auswahl: alles)
+                        val row = editor.tracks.firstOrNull { it.id == editor.selectedTrackId }
+                        val type = row?.type
+                        if (type == null || type == TrackType.AUDIO) {
+                            DropdownMenuItem(
+                                text = { Text("Datei") },
+                                onClick = {
+                                    plusMenu = false
+                                    pendingBar = editor.cursorBar
+                                    picker.launch(arrayOf("audio/*", "application/ogg"))
+                                }
+                            )
+                        }
+                        if (type == null || type == TrackType.EFFECT) {
+                            DropdownMenuItem(
+                                text = { Text("Effekt") },
+                                onClick = {
+                                    plusMenu = false
+                                    editor.addPatternClip(TrackType.EFFECT)
+                                    rollOpen = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Mix 1") },
+                                onClick = {
+                                    plusMenu = false
+                                    editor.addPatternClip(TrackType.EFFECT, Sounds.MIX1)
+                                    rollOpen = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Mix 2") },
+                                onClick = {
+                                    plusMenu = false
+                                    editor.addPatternClip(TrackType.EFFECT, Sounds.MIX2)
+                                    rollOpen = true
+                                }
+                            )
+                        }
+                        if (type == null || type == TrackType.SYNTH) {
+                            DropdownMenuItem(
+                                text = { Text("Synth") },
+                                onClick = {
+                                    plusMenu = false
+                                    editor.addPatternClip(TrackType.SYNTH)
+                                    rollOpen = true
+                                }
+                            )
+                        }
                         val copied = BlockClipboard.entry
-                        DropdownMenuItem(
-                            text = { Text(if (copied != null) "kopierter Block" else "keine Kopie vorhanden") },
-                            enabled = copied != null,
-                            onClick = {
-                                plusMenu = false
-                                if (copied != null) pasteBlock(copied)
-                            }
-                        )
+                        // Audio passt nur bei gleichem Tempo in die Zeile
+                        val fits = row == null || (copied != null && copied.type == row.type &&
+                            (row.type != TrackType.AUDIO ||
+                                kotlin.math.abs(row.tempo(editor.project.bpm) - copied.trackTempo) < 0.0005))
+                        if (fits) {
+                            DropdownMenuItem(
+                                text = { Text(if (copied != null) "kopierter Block" else "keine Kopie vorhanden") },
+                                enabled = copied != null,
+                                onClick = {
+                                    plusMenu = false
+                                    if (copied != null) pasteBlock(copied)
+                                }
+                            )
+                        }
                     }
                 }
                 if (editingBpm) {
@@ -747,7 +765,7 @@ Unmirrored {
                             .height(44.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color.Black)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -769,10 +787,12 @@ Unmirrored {
                                 imeAction = ImeAction.Done
                             ),
                             keyboardActions = KeyboardActions(onDone = { commitBpmField() }),
-                            modifier = Modifier.width(40.dp).focusRequester(bpmFocus)
+                            modifier = Modifier.width(36.dp).focusRequester(bpmFocus)
                         )
                         Text(
                             text = " bpm",
+                            maxLines = 1,
+                            softWrap = false,
                             color = Color(0xFFE8607A),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Black
@@ -1067,12 +1087,14 @@ Unmirrored {
                                     .scale(scaleX = -1f, scaleY = 1f)
                             )
                         }
+                        val playHaptics = LocalHapticsOn.current
                         Box(
                             modifier = Modifier
                                 .scrubBlur(scrubbing)
                                 .size(72.dp)
                                 .then(if (atomic) Modifier else Modifier.clip(CircleShape).background(Color.Black))
                                 .clickable {
+                                    if (playHaptics) playTick(context)
                                     if (playing) {
                                         playing = false
                                     } else {

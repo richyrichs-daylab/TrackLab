@@ -1,5 +1,9 @@
 package com.example.audiomix.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -74,6 +78,7 @@ fun CoverOverlay(
     onClose: () -> Unit
 ) {
     val colors = LocalAppColors.current
+    val close by rememberUpdatedState(onClose)
     val none = remember { MutableInteractionSource() }
     BackHandler(onBack = onClose)
     Box(
@@ -92,6 +97,15 @@ fun CoverOverlay(
                 .background(colors.background)
                 .border(2.dp, colors.onBackground, RoundedCornerShape(14.dp))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                // Nach oben wischen schließt das Fenster
+                .pointerInput(Unit) {
+                    var total = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { total = 0f },
+                        onVerticalDrag = { _, delta -> total += delta },
+                        onDragEnd = { if (total < -20.dp.toPx()) close() }
+                    )
+                }
                 .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

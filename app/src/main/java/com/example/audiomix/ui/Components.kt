@@ -1,5 +1,9 @@
 package com.example.audiomix.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,13 +53,18 @@ fun PillButton(text: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = n
             .clip(RoundedCornerShape(16.dp))
             .background(Color.Black)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
+        // Immer einzeilig: passt der Text nicht, wird er kleiner
+        var size by remember(text) { mutableStateOf(18f) }
         Text(
             text = text,
+            maxLines = 1,
+            softWrap = false,
+            onTextLayout = { if (it.didOverflowWidth && size > 10f) size -= 1f },
             color = Color(0xFFE8607A),
-            fontSize = 18.sp,
+            fontSize = size.sp,
             fontWeight = FontWeight.Black
         )
     }

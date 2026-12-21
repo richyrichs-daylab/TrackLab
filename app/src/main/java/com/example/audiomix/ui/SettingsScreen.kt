@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -163,19 +164,6 @@ fun SettingsScreen(
         )
     }
 
-    @Composable
-    fun DesignWord(name: String, key: String) {
-        Text(
-            text = name,
-            color = if (design == key) Accent else colors.onBackground,
-            fontSize = SmallSp,
-            fontFamily = smallFont,
-            fontWeight = if (design == key) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier
-                .clickable { onDesignChange(key) }
-                .padding(vertical = 14.dp)
-        )
-    }
 
     Box(
         modifier = Modifier
@@ -195,21 +183,32 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             SwitchRow("Linkshänder?", Lefty.on, Lefty::set)
             SwitchRow("Dark mode?", darkMode, onDarkModeChange)
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                DesignWord("beta", "beta")
-                Text("|", color = colors.onBackground, fontSize = SmallSp, fontFamily = smallFont)
-                DesignWord("water", "water")
-                Text("|", color = colors.onBackground, fontSize = SmallSp, fontFamily = smallFont)
-                DesignWord("atomic", "atomic")
+                listOf(
+                    "beta" to R.drawable.design_beta,
+                    "water" to R.drawable.design_water,
+                    "atomic" to R.drawable.design_atomic
+                ).forEach { (key, res) ->
+                    Image(
+                        painter = painterResource(res),
+                        contentDescription = key,
+                        alpha = if (design == key) 1f else 0.4f,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(3f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onDesignChange(key) }
+                    )
+                }
             }
 
             // ---- App-Icon (Tippen oder Gedrückthalten) ----
             Spacer(Modifier.height(16.dp))
-            val iconRes = listOf(R.drawable.app_icon_1, R.drawable.app_icon_2, R.drawable.app_icon_3, R.drawable.app_icon_5, R.drawable.app_icon_6, R.drawable.app_icon_7, R.drawable.app_icon_8)
+            val iconRes = listOf(R.drawable.app_icon_1, R.drawable.app_icon_2, R.drawable.app_icon_3, R.drawable.app_icon_5, R.drawable.app_icon_6, R.drawable.app_icon_7, R.drawable.app_icon_8, R.drawable.app_icon_9)
             var activeIcon by remember { mutableStateOf(AppIcons.current(context)) }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             iconRes.chunked(4).forEachIndexed { rowIndex, rowIcons ->

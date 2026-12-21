@@ -31,4 +31,8 @@
         <item name="android:windowSplashScreenBackground">#FFCF02</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_8</item>
     </style>
+    <style name="Theme.AudioMix.Start9">
+        <item name="android:windowSplashScreenBackground">#F24622</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_3</item>
+    </style>
 </resources>

@@ -136,14 +136,30 @@ object DesignFonts {
 }
 
 /**
- * Rattern des Zahnrads (ein Zahn = ein Tick). Öffnen (links herum) = voll, Schließen = etwas leichter.
+ * Rattern des Zahnrads (ein Zahn = ein Tick). Öffnen und Schließen = 44 %.
  * Ein voller Impuls mit Medien-Kennung: feine System-Effekte sind auf vielen Handys kaum spürbar.
  */
 fun gearTick(ctx: Context, opening: Boolean) {
     try {
         val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
         if (!vib.hasVibrator()) return
-        val effect = VibrationEffect.createOneShot(28L, if (opening) 255 else 200)
+        val effect = VibrationEffect.createOneShot(28L, 112)
+        if (Build.VERSION.SDK_INT >= 33) {
+            vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build())
+        }
+    } catch (e: Exception) {
+    }
+}
+
+/** Play/Pause: ein Tick mit 20 % Stärke. */
+fun playTick(ctx: Context) {
+    try {
+        val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+        if (!vib.hasVibrator()) return
+        val effect = VibrationEffect.createOneShot(28L, 51)
         if (Build.VERSION.SDK_INT >= 33) {
             vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
         } else {
@@ -187,10 +203,11 @@ private fun playDeleteAtomic(ctx: Context) {
         val a = ArrayList<Int>()
         t.add(0L); a.add(0)
         t.add(40L); a.add(255)
-        val n = 60
+        // Wenige lange Schritte (3 s): sehr kurze Schritte dehnen manche Handys
+        val n = 30
         for (i in 0 until n) {
-            t.add(5L); a.add(0)
-            t.add(11L); a.add(150 + 70 * i / n)
+            t.add(39L); a.add(0)
+            t.add(60L); a.add(150 + 70 * i / n)
         }
         vib.vibrate(VibrationEffect.createWaveform(t.toLongArray(), a.toIntArray(), -1))
     } catch (e: Exception) {
@@ -829,6 +846,8 @@ private fun DesignCard(
     val style = TextStyle(color = Color.Black, fontSize = textSize, fontFamily = font)
     val glow = if (atomic) Color(0x55000000) else Color.White
 
+    val tap = rememberTripleTap(project.id, onOpen)
+
     Mirrored {
 Row(
         modifier = modifier
@@ -850,7 +869,7 @@ Row(
                 } else Modifier
             )
             .combinedClickable(
-                onClick = { if (!editing) onOpen() },
+                onClick = { if (!editing) tap() },
                 onLongClick = { if (!editing) onStartEdit() }
             )
             .padding(start = u * 80f, end = u * 68f),
@@ -897,7 +916,7 @@ Row(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "BPM ${project.bpm}  ${formatDur(project.durationMs)}",
+                text = "${project.bpm} bpm  ${formatDur(project.durationMs)}",
                 style = style
             )
         }

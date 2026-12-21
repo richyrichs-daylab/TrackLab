@@ -209,6 +209,8 @@ private fun ProjectCard(
     val focus = remember { FocusRequester() }
     LaunchedEffect(editing) { if (editing) focus.requestFocus() }
 
+    val tap = rememberTripleTap(project.id, onOpen)
+
     Mirrored {
 Row(
         modifier = Modifier
@@ -216,7 +218,7 @@ Row(
             .height(76.dp)
             .background(colors.card)
             .combinedClickable(
-                onClick = { if (!editing) onOpen() },
+                onClick = { if (!editing) tap() },
                 onLongClick = { if (!editing) onStartEdit() }
             )
             .padding(horizontal = 16.dp),
