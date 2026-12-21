@@ -116,7 +116,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (Lefty.on) Arrangement.Start else Arrangement.SpaceBetween
         ) {
-            val label = @Composable {
+            val labelUi = @Composable {
             Text(
                 text = label,
                 color = colors.onBackground,
@@ -124,7 +124,7 @@ fun SettingsScreen(
                 fontFamily = smallFont
             )
             }
-            val toggle = @Composable {
+            val toggleUi = @Composable {
             if (atomic) AtomicRadToggle(checked, onChange) else Switch(
                 checked = checked,
                 onCheckedChange = onChange,
@@ -136,12 +136,12 @@ fun SettingsScreen(
             )
             }
             if (Lefty.on) {
-                toggle()
+                toggleUi()
                 Spacer(Modifier.width(12.dp))
-                label()
+                labelUi()
             } else {
-                label()
-                toggle()
+                labelUi()
+                toggleUi()
             }
         }
     }
@@ -297,18 +297,6 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             SoundSection(SmallSp, smallFont) { blurred = it }
         }
-
-        // ---- Zurück-Pfeil oben rechts ----
-        Text(
-            text = "↑",
-            color = colors.onBackground,
-            fontSize = 40.sp,
-            modifier = Modifier
-                .align(if (Lefty.on) Alignment.TopStart else Alignment.TopEnd)
-                .padding(top = 12.dp, start = 8.dp, end = 8.dp)
-                .clickable(onClick = onClose)
-                .padding(8.dp)
-        )
     }
 }
 

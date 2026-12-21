@@ -604,9 +604,8 @@ fun ProjectScreen(
     val division = timeline.division(density)
     // ---- Titelzeile: wird zweimal gebaut, damit der Name über dem Lade-Glanz liegen können ----
     @Composable
-    fun TitleMirrored {
-Row(topLayer: Boolean) {
-Unmirrored {
+    fun TitleRow(topLayer: Boolean) {
+        Mirrored {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -662,9 +661,8 @@ Unmirrored {
             }
             CoverIcon(onClick = { if (!topLayer) coverOpen = true })
         }
+        }
     }
-}
-}
 
     val grayAmount by animateFloatAsState(if (scrubbing) 0.12f else 0f, tween(150), label = "scrubGray")
     Box(
