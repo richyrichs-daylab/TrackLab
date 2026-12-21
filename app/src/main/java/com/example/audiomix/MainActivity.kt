@@ -30,7 +30,6 @@ class MainActivity : ComponentActivity() {
         com.example.audiomix.data.CustomSounds.init(applicationContext)
         com.example.audiomix.ui.Lefty.init(applicationContext)
         enableEdgeToEdge()
-        SplashIntro.attach(this)
         SplashIntro.remember(this)
         val repo = ProjectRepository(applicationContext)
         val settings = SettingsStore(applicationContext)

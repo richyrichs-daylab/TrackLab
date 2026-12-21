@@ -1,4 +1,10 @@
 <resources>
     <style name="Theme.AudioMix" parent="android:Theme.Material.Light.NoActionBar" />
-    <style name="Theme.AudioMix.Orange" />
+    <style name="Theme.AudioMix.Start1" />
+    <style name="Theme.AudioMix.Start2" />
+    <style name="Theme.AudioMix.Start3" />
+    <style name="Theme.AudioMix.Start5" />
+    <style name="Theme.AudioMix.Start6" />
+    <style name="Theme.AudioMix.Start7" />
+    <style name="Theme.AudioMix.Start8" />
 </resources>

@@ -1,5 +1,34 @@
 <resources>
-    <style name="Theme.AudioMix.Orange">
+    <style name="Theme.AudioMix" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#023BCD</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_1</item>
+    </style>
+    <style name="Theme.AudioMix.Start1">
+        <item name="android:windowSplashScreenBackground">#023BCD</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_1</item>
+    </style>
+    <style name="Theme.AudioMix.Start2">
+        <item name="android:windowSplashScreenBackground">#00A3FD</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_2</item>
+    </style>
+    <style name="Theme.AudioMix.Start3">
         <item name="android:windowSplashScreenBackground">#F24622</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_3</item>
+    </style>
+    <style name="Theme.AudioMix.Start5">
+        <item name="android:windowSplashScreenBackground">#F24622</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_5</item>
+    </style>
+    <style name="Theme.AudioMix.Start6">
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_6</item>
+    </style>
+    <style name="Theme.AudioMix.Start7">
+        <item name="android:windowSplashScreenBackground">#C4F8F0</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_7</item>
+    </style>
+    <style name="Theme.AudioMix.Start8">
+        <item name="android:windowSplashScreenBackground">#FFCF02</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_8</item>
     </style>
 </resources>
