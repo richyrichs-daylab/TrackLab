@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.AudioMix.Orange">
+        <item name="android:windowSplashScreenBackground">#F24622</item>
+    </style>
+</resources>

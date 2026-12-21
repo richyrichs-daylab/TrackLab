@@ -28,6 +28,8 @@ class MainActivity : ComponentActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         enableEdgeToEdge()
+        SplashIntro.attach(this)
+        SplashIntro.remember(this)
         val repo = ProjectRepository(applicationContext)
         val settings = SettingsStore(applicationContext)
         setContent {
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        SplashIntro.remember(this) // Icon evtl. gewechselt
         AppHooks.onStop?.invoke()
     }
 }

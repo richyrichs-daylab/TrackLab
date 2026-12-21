@@ -1,3 +1,4 @@
 <resources>
     <style name="Theme.AudioMix" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.AudioMix.Orange" />
 </resources>
