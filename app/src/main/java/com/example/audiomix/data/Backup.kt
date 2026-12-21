@@ -42,23 +42,7 @@ object Backup {
             val stream = resolver.openOutputStream(uri)
                 ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
 
-            ZipOutputStream(BufferedOutputStream(stream)).use { zip ->
-                for (file in projectFiles) {
-                    addFile(zip, "projects/${file.name}", file)
-                }
-                for (file in File(app.filesDir, "sounds").listFiles().orEmpty()) {
-                    addFile(zip, "sounds/${file.name}", file)
-                }
-                val audioRoot = File(app.filesDir, "audio")
-                for (dir in audioRoot.listFiles { f -> f.isDirectory }.orEmpty()) {
-                    if (!File(projectsDir, "${dir.name}.json").exists()) continue
-                    for (file in dir.listFiles().orEmpty()) {
-                                                if (file.isFile && file.extension != "pcm" && file.extension != "tmp") {
-                            addFile(zip, "audio/${dir.name}/${file.name}", file)
-                        }
-                    }
-                }
-            }
+            write(app, stream)
 
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -74,6 +58,28 @@ object Backup {
                 }
             }
             return null
+        }
+    }
+
+    /** Schreibt alle Projekte samt Audio und Sounds als ZIP in den Stream. */
+    fun write(app: Context, stream: java.io.OutputStream) {
+        val projectsDir = File(app.filesDir, "projects")
+        ZipOutputStream(BufferedOutputStream(stream)).use { zip ->
+            for (file in projectsDir.listFiles { f -> f.extension == "json" }.orEmpty()) {
+                addFile(zip, "projects/${file.name}", file)
+            }
+            for (file in File(app.filesDir, "sounds").listFiles().orEmpty()) {
+                addFile(zip, "sounds/${file.name}", file)
+            }
+            val audioRoot = File(app.filesDir, "audio")
+            for (dir in audioRoot.listFiles { f -> f.isDirectory }.orEmpty()) {
+                if (!File(projectsDir, "${dir.name}.json").exists()) continue
+                for (file in dir.listFiles().orEmpty()) {
+                    if (file.isFile && file.extension != "pcm" && file.extension != "tmp") {
+                        addFile(zip, "audio/${dir.name}/${file.name}", file)
+                    }
+                }
+            }
         }
     }
 

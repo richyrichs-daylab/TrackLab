@@ -170,21 +170,21 @@ fun playTick(ctx: Context) {
     }
 }
 
-/** Atomares "Piiiiiuuuu": Vibration schwillt 0,7 s an (Elektron fliegt), Stoß beim Einschlag, klingt dann ~0,9 s ab. */
+/** Atomares "Piiiiiuuuu": Vibration schwillt ~0,5 s an (Elektron fliegt), Stoß, klingt dann ~0,7 s ab. */
 private fun playPiuuu(ctx: Context) {
     try {
         val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
         val t = ArrayList<Long>()
         val a = ArrayList<Int>()
-        val up = 47
+        val up = 35
         for (i in 0 until up) {
             val x = i / (up - 1f)
             t.add(15L)
             a.add((8 + 100 * x * x).toInt())
         }
-        t.add(60L)
+        t.add(45L)
         a.add(125)
-        val down = 60
+        val down = 45
         for (i in 0 until down) {
             val f = 1f - i / (down - 1f)
             t.add(15L)
@@ -203,11 +203,11 @@ private fun playDeleteAtomic(ctx: Context) {
         val a = ArrayList<Int>()
         t.add(0L); a.add(0)
         t.add(40L); a.add(255)
-        // Wenige lange Schritte (3 s): sehr kurze Schritte dehnen manche Handys
-        val n = 30
+        // Wenige lange Schritte (ca. 2,25 s): sehr kurze Schritte dehnen manche Handys
+        val n = 23
         for (i in 0 until n) {
-            t.add(39L); a.add(0)
-            t.add(60L); a.add(150 + 70 * i / n)
+            t.add(38L); a.add(0)
+            t.add(59L); a.add(150 + 70 * i / n)
         }
         vib.vibrate(VibrationEffect.createWaveform(t.toLongArray(), a.toIntArray(), -1))
     } catch (e: Exception) {

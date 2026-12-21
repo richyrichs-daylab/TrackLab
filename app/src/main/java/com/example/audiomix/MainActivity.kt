@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         }
         com.example.audiomix.data.CustomSounds.init(applicationContext)
         com.example.audiomix.ui.Lefty.init(applicationContext)
+        com.example.audiomix.data.AutoBackup.schedule(applicationContext)
         enableEdgeToEdge()
         SplashIntro.remember(this)
         val repo = ProjectRepository(applicationContext)

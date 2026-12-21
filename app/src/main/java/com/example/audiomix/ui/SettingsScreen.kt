@@ -87,6 +87,7 @@ fun SettingsScreen(
     val headingStyle = TextStyle(brush = gradient, fontSize = 38.sp, fontWeight = FontWeight.Black)
 
     var blurred by remember { mutableStateOf(false) }
+    var autoBackup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -169,7 +170,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .blur(if (blurred) 8.dp else 0.dp)
+            .blur(if (blurred || autoBackup) 8.dp else 0.dp)
             .systemBarsPadding()
     ) {
         Column(
@@ -287,7 +288,7 @@ fun SettingsScreen(
                 }
             }
             Item("Automatik") {
-                Toast.makeText(context, "Automatik ist noch ohne Funktion", Toast.LENGTH_SHORT).show()
+                autoBackup = true
             }
 
             Spacer(Modifier.height(40.dp))
@@ -298,6 +299,7 @@ fun SettingsScreen(
             SoundSection(SmallSp, smallFont) { blurred = it }
         }
     }
+    if (autoBackup) AutoBackupDialog { autoBackup = false }
 }
 
 /** Text vertikal mittig in einer Zeile mit Mindesthöhe. */

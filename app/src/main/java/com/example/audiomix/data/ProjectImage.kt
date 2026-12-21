@@ -217,13 +217,16 @@ object ProjectImage {
                 else -> 0xFF1F4FA8.toInt()
             }
             val clipH = ROW - 12f
-            val gap = if (clip.repeatCount > 0) 2f else 0f
             val lanes = maxOf(1, Sounds.laneCount(t.type, clip.instrument))
-            clip.tiles().forEachIndexed { idx, tile ->
+            val tiles = clip.tiles()
+            tiles.forEachIndexed { idx, tile ->
                 val fade = if (idx == 0) 1f else 0.5f
                 val left = x(tile.startBar)
-                val right = left + maxOf((tile.lengthBar * BAR).toFloat() - gap, 1f)
-                fill(base, fade)
+                // Kopien stoßen ohne Lücke an (Mini-Überlappung gegen Haarlinien), Ecken bleiben rund
+                val overlap = if (idx < tiles.lastIndex) 0.5f else 0f
+                val right = left + maxOf((tile.lengthBar * BAR).toFloat(), 1f) + overlap
+                // Deckend gemischt, damit keine Rasterlinie als Trennstrich durchscheint
+                fill(androidx.core.graphics.ColorUtils.blendARGB(bg, base, fade))
                 c.drawRoundRect(left, top, right, top + clipH, 8f, 8f, paint)
                 fill(detail, fade)
                 if (t.type != TrackType.AUDIO) {
