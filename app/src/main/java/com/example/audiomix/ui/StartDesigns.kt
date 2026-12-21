@@ -866,9 +866,8 @@ private fun DesignCard(
                 keyboardActions = KeyboardActions(onDone = { onCommit(text.text) }),
                 modifier = Modifier.weight(1f).focusRequester(focus)
             )
-            if (atomic) AtomicFission(Modifier.clickable(onClick = onCopyClick).padding(6.dp))
-            else Image(
-                painter = painterResource(R.drawable.ic_copy),
+            Image(
+                painter = painterResource(R.drawable.ic_copy2),
                 contentDescription = "Kopieren",
                 colorFilter = ColorFilter.tint(Color.Black),
                 modifier = Modifier.clickable(onClick = onCopyClick).padding(6.dp).size(28.dp)
@@ -881,11 +880,11 @@ private fun DesignCard(
                 modifier = Modifier.clickable(onClick = onDeleteClick).padding(6.dp).size(28.dp)
             )
             Spacer(Modifier.width(4.dp))
-            if (atomic) AtomicVault(Modifier.clickable(onClick = onExportClick).padding(3.dp))
-            else Text(
-                text = "📁",
-                fontSize = 28.sp,
-                modifier = Modifier.clickable(onClick = onExportClick).padding(6.dp)
+            Image(
+                painter = painterResource(R.drawable.ic_save),
+                contentDescription = "Speichern",
+                colorFilter = ColorFilter.tint(Color.Black),
+                modifier = Modifier.clickable(onClick = onExportClick).padding(6.dp).size(28.dp)
             )
         } else {
             Text(

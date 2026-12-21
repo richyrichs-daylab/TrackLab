@@ -6,6 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.math.tanh
@@ -284,6 +285,32 @@ private class RadioFx {
     val s2 = FloatArray(2)
 }
 
+/** Tremolo/Filter-Rate: Schwingungen pro Takt je Stufe 0 bis 5 (1, 2, 4, 8, 16, 32). */
+private fun lfoCycles(v: Double): Double = (1 shl Math.round(v * 5.0).toInt().coerceIn(0, 5)).toDouble()
+
+/** Tremolo: geglättete Lautstärke (für die Rechteck-Form). */
+private class TremoloFx {
+    var g = 1f
+}
+
+/** Filter (Auto-Wah): Zustand des Tiefpasses je Kanal. */
+private class FilterFx {
+    val ic1 = FloatArray(2)
+    val ic2 = FloatArray(2)
+}
+
+/**
+ * Tape-Stop: Zeitfenster (am Ende bzw. Anfang jedes Blocks), in denen die Wiedergabe bremst bzw. anläuft.
+ * Der Puffer hält das Signal des gerade laufenden Fensters.
+ */
+private class TapeFx(val ws: LongArray, val we: LongArray, maxLen: Int) {
+    val bufL = FloatArray(maxLen + 2)
+    val bufR = FloatArray(maxLen + 2)
+    var curWs = -1L
+    var filled = 0
+    var next = 0
+}
+
 /** 3D: Zustand des Filters und der Überblendung zwischen den zwei Seiten (Acid). */
 private class SpatialFx {
     var lpL = 0f
@@ -330,11 +357,41 @@ class MixRenderer(
         val delay: DelayFx?,
         val reverb: ReverbFx?,
         val spatial: SpatialFx?,
+        val tremolo: TremoloFx?,
+        val filter: FilterFx?,
+        val tape: TapeFx?,
         val start: Double,
         val end: Double
     ) {
         val hasFx: Boolean
-            get() = eq != null || radio != null || delay != null || reverb != null || spatial != null
+            get() = eq != null || radio != null || delay != null || reverb != null || spatial != null ||
+                tremolo != null || filter != null || tape != null
+    }
+
+    /** Zeitfenster für den Tape-Stop: am Ende (Stopp) oder Anfang (Anlauf) jeder Blockgruppe. */
+    private fun makeTape(clips: List<Clip>, p: List<Double>, fpb: Double): TapeFx? {
+        val durBars = p[0] * 2.0
+        val startUp = p[2] >= 0.5
+        val groups = clips.map { it.groupStart to it.groupEnd }
+            .filter { it.first >= 0.0 && it.second > it.first }
+            .distinct()
+            .sortedBy { it.first }
+        val ws = ArrayList<Long>()
+        val we = ArrayList<Long>()
+        var maxLen = 0
+        for ((gs, ge) in groups) {
+            val d = minOf(durBars, ge - gs)
+            val a = if (startUp) gs else ge - d
+            val b = if (startUp) gs + d else ge
+            val s = (a * fpb).toLong()
+            val e = (b * fpb).toLong()
+            if (e - s < 64) continue
+            ws.add(s)
+            we.add(e)
+            maxLen = maxOf(maxLen, (e - s).toInt())
+        }
+        if (ws.isEmpty()) return null
+        return TapeFx(ws.toLongArray(), we.toLongArray(), maxLen)
     }
 
     private val appContext = context.applicationContext
@@ -349,14 +406,23 @@ class MixRenderer(
             val delayOn = "delay" !in t.fxOff && t.delay[2] > 0.0
             val reverbOn = "reverb" !in t.fxOff && t.reverbLevel > 0.0
             val spatialOn = "3d" !in t.fxOff && t.threeDPos != 0
+            val tremOn = "tremolo" !in t.fxOff && t.tremolo[1] > 0.0
+            val filterOn = "filter" !in t.fxOff && t.filter[1] > 0.0
+            val laneClips = t.clips.filter { !it.muted }.flatMap { it.tiles() }
+            val tapeFx = if ("tape" !in t.fxOff && t.tape[0] > 0.0) {
+                makeTape(laneClips, t.tape, 240.0 / bpm * RATE)
+            } else null
             Lane(
                 t,
-                t.clips.filter { !it.muted }.flatMap { it.tiles() },
+                laneClips,
                 if (eqOn) Array(3) { b -> makeBand(b, t.eqGain[b], 44100) } else null,
                 if (radioOn) RadioFx() else null,
                 if (delayOn) DelayFx(RATE) else null,
                 if (reverbOn) ReverbFx(t.reverbPreset) else null,
                 if (spatialOn) SpatialFx() else null,
+                if (tremOn) TremoloFx() else null,
+                if (filterOn) FilterFx() else null,
+                tapeFx,
                 t.extentStart,
                 t.extentEnd
             )
@@ -365,6 +431,9 @@ class MixRenderer(
     val framesPerBar: Double = 240.0 / bpm * RATE
 
     /** Tiefpass-Koeffizient für die Klangfarbe von vorne/hinten (ca. 2,2 kHz). */
+    /** Glättung (ca. 3 ms) für die Rechteck-Form des Tremolos. */
+    private val tremCoef: Float = (1.0 - Math.exp(-1.0 / (0.003 * RATE))).toFloat()
+
     private val spatialLpCoef: Float = (1.0 - Math.exp(-2.0 * Math.PI * 2200.0 / RATE)).toFloat()
 
     /** Echo und Nachhall klingen nach dem letzten Block weiter. */
@@ -416,9 +485,8 @@ class MixRenderer(
         }
     }
 
-    private fun renderLane(lane: Lane, startFrame: Long, count: Int, acc: IntArray) {
-        val endFrame = startFrame + count
-        val target = if (lane.hasFx) IntArray(count * 2) else acc
+    /** Mischt alle Blöcke der Zeile (ohne Effekte) von [startFrame] bis [endFrame] in [target]. */
+    private fun mixLane(lane: Lane, startFrame: Long, endFrame: Long, target: IntArray) {
         val gain = lane.track.volume
         for (clip in lane.clips) {
             when (lane.track.type) {
@@ -427,6 +495,34 @@ class MixRenderer(
                     mixPattern(clip, Sounds.set(lane.track.type, clip.instrument), gain, startFrame, endFrame, target)
             }
         }
+    }
+
+    /** Tape-Stop: Beginnt der Abschnitt mitten in einem Fenster (z. B. nach dem Springen), wird der Anfang nachgeholt. */
+    private fun prepareTape(lane: Lane, startFrame: Long) {
+        val tp = lane.tape ?: return
+        var i = 0
+        while (i < tp.ws.size && tp.we[i] <= startFrame) i++
+        tp.next = i
+        if (i >= tp.ws.size) return
+        val ws = tp.ws[i]
+        if (ws >= startFrame) return
+        val x = (startFrame - ws).toInt()
+        if (tp.curWs == ws && tp.filled == x) return
+        val tmp = IntArray(x * 2)
+        mixLane(lane, ws, startFrame, tmp)
+        for (k in 0 until x) {
+            tp.bufL[k] = tmp[k * 2].toFloat()
+            tp.bufR[k] = tmp[k * 2 + 1].toFloat()
+        }
+        tp.curWs = ws
+        tp.filled = x
+    }
+
+    private fun renderLane(lane: Lane, startFrame: Long, count: Int, acc: IntArray) {
+        val endFrame = startFrame + count
+        val target = if (lane.hasFx) IntArray(count * 2) else acc
+        if (lane.tape != null) prepareTape(lane, startFrame)
+        mixLane(lane, startFrame, endFrame, target)
         if (lane.hasFx) applyFx(lane, startFrame, count, target, acc)
     }
 
@@ -496,6 +592,16 @@ class MixRenderer(
         return x + w * (y - x)
     }
 
+    /** Ein Schritt des Auto-Filters (Tiefpass, Zustandsvariablen-Filter). */
+    private fun filterChannel(f: FilterFx, ch: Int, x: Float, a1: Float, a2: Float, a3: Float): Float {
+        val v3 = x - f.ic2[ch]
+        val v1 = a1 * f.ic1[ch] + a2 * v3
+        val v2 = f.ic2[ch] + a2 * f.ic1[ch] + a3 * v3
+        f.ic1[ch] = 2f * v1 - f.ic1[ch]
+        f.ic2[ch] = 2f * v2 - f.ic2[ch]
+        return v2
+    }
+
     /** Verzerrung mit anschließendem Tiefpass (Tone). */
     private fun radioChannel(f: RadioFx, ch: Int, x: Float, drive: Float, a: Float): Float {
         val shaped = tanh(drive * x / 32768f) * 32768f * 0.6f
@@ -515,6 +621,9 @@ class MixRenderer(
         val delay = lane.delay
         val reverb = lane.reverb
         val spatial = lane.spatial
+        val trem = lane.tremolo
+        val filt = lane.filter
+        val tape = lane.tape
         val laneStartFrame = (lane.start * framesPerBar).toLong()
 
         for (fr in 0 until count) {
@@ -523,12 +632,60 @@ class MixRenderer(
             var l = src[fr * 2].toFloat()
             var r = src[fr * 2 + 1].toFloat()
 
+            if (tape != null) {
+                while (tape.next < tape.ws.size && frame >= tape.we[tape.next]) tape.next++
+                if (tape.next < tape.ws.size && frame >= tape.ws[tape.next]) {
+                    val ws = tape.ws[tape.next]
+                    val x = (frame - ws).toInt()
+                    if (x == 0) {
+                        tape.curWs = ws
+                        tape.filled = 0
+                    }
+                    tape.bufL[x] = l
+                    tape.bufR[x] = r
+                    tape.filled = x + 1
+                    val d = (tape.we[tape.next] - ws).toDouble()
+                    val u = x / d
+                    val e = 0.5 + tr.tape[1] * 2.5
+                    val pos: Double
+                    val g: Double
+                    if (tr.tape[2] >= 0.5) {
+                        pos = d * Math.pow(u, e + 1.0) / (e + 1.0)
+                        val inv = 1.0 - u
+                        g = 1.0 - inv * inv * inv
+                    } else {
+                        pos = d * (1.0 - Math.pow(1.0 - u, e + 1.0)) / (e + 1.0)
+                        g = 1.0 - u * u * u
+                    }
+                    val i0 = pos.toInt()
+                    val fr0 = (pos - i0).toFloat()
+                    val i1 = if (i0 + 1 <= x) i0 + 1 else i0
+                    l = (tape.bufL[i0] + (tape.bufL[i1] - tape.bufL[i0]) * fr0) * g.toFloat()
+                    r = (tape.bufR[i0] + (tape.bufR[i1] - tape.bufR[i0]) * fr0) * g.toFloat()
+                }
+            }
+
             if (eq != null) {
                 val w0 = fadeWeight(lane, tr.eqFadeIn[0], tr.eqFadeOut[0], bar)
                 val w1 = fadeWeight(lane, tr.eqFadeIn[1], tr.eqFadeOut[1], bar)
                 val w2 = fadeWeight(lane, tr.eqFadeIn[2], tr.eqFadeOut[2], bar)
                 l = stage(eq[2], 0, stage(eq[1], 0, stage(eq[0], 0, l, w0), w1), w2)
                 r = stage(eq[2], 1, stage(eq[1], 1, stage(eq[0], 1, r, w0), w1), w2)
+            }
+
+            if (filt != null) {
+                // Auto-Filter: Tiefpass, dessen Grenzfrequenz im Takt auf- und zufährt (Start: zu)
+                val depth = tr.filter[1]
+                val phase = (frame / framesPerBar * lfoCycles(tr.filter[0])) % 1.0
+                val opening = 0.5 - 0.5 * cos(2.0 * PI * phase)
+                val fc = Math.exp(Math.log(300.0) + (Math.log(9000.0) - Math.log(300.0)) * (1.0 - depth * (1.0 - opening)))
+                val gF = Math.tan(PI * fc / RATE).toFloat()
+                val k = (1.0 / (0.7 + tr.filter[2] * 9.0)).toFloat()
+                val a1 = 1f / (1f + gF * (gF + k))
+                val a2 = gF * a1
+                val a3 = gF * a2
+                l = filterChannel(filt, 0, l, a1, a2, a3)
+                r = filterChannel(filt, 1, r, a1, a2, a3)
             }
 
             if (radio != null) {
@@ -544,6 +701,21 @@ class MixRenderer(
                     l = radioChannel(radio, 0, l, drive, a)
                     r = radioChannel(radio, 1, r, drive, a)
                 }
+            }
+
+            if (trem != null) {
+                val depth = tr.tremolo[1]
+                val phase = (frame / framesPerBar * lfoCycles(tr.tremolo[0])) % 1.0
+                val shape = Math.round(tr.tremolo[2] * 2.0).toInt()
+                val lfo = when (shape) {
+                    0 -> cos(2.0 * PI * phase)
+                    1 -> 1.0 - 4.0 * minOf(phase, 1.0 - phase)
+                    else -> if (phase < 0.5) 1.0 else -1.0
+                }
+                val target = (1.0 - depth * (1.0 - lfo) / 2.0).toFloat()
+                trem.g = if (shape == 2) trem.g + tremCoef * (target - trem.g) else target
+                l *= trem.g
+                r *= trem.g
             }
 
             if (delay != null) {

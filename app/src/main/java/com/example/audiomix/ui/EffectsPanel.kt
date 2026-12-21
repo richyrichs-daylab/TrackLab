@@ -48,9 +48,14 @@ import com.example.audiomix.data.Track
 import kotlin.math.hypot
 
 /** Die Schlüssel der Effekte in der Reihenfolge der Tabs (Tonhöhen, Delay, Reverb, Radio, 3D). */
-val FX_KEYS = listOf("pitch", "delay", "reverb", "radio", "3d")
+val FX_KEYS = listOf("pitch", "delay", "reverb", "radio", "3d", "tremolo", "filter", "tape")
 
-private val TABS = listOf("Tonhöhen", "Delay", "Reverb", "Radio", "3D")
+private val TABS = listOf("Tonhöhen", "Delay", "Reverb", "Radio", "3D", "Tremolo", "Filter", "Tape-Stop")
+private val RATE_NAMES = listOf("1 Takt", "1/2", "1/4", "1/8", "1/16", "1/32")
+private val SHAPE_NAMES = listOf("Sinus", "Dreieck", "Rechteck")
+private val TAPE_DIRS = listOf("Stopp", "Anlauf")
+
+private fun rateStage(v: Double): Int = Math.round(v * 5.0).toInt().coerceIn(0, 5)
 private val BAND_NAMES = listOf("Treble", "Mid", "Bass")
 private val DELAY_NAMES = listOf("Decay", "Time", "Mix")
 private val RADIO_NAMES = listOf("Gain", "Tone")
@@ -348,6 +353,7 @@ private fun FxRow(
     inVerlauf: Boolean,
     onVerlauf: () -> Unit,
     labels: List<Pair<Float, String>>,
+    showVerlauf: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colors = LocalAppColors.current
@@ -367,7 +373,7 @@ private fun FxRow(
             content()
             ValueLabels(labels, if (inVerlauf) 28 else 22, Modifier.align(Alignment.TopCenter))
         }
-        Text(
+        if (showVerlauf) Text(
             text = "Verlauf",
             fontSize = 14.sp,
             fontWeight = FontWeight.Black,
@@ -379,6 +385,47 @@ private fun FxRow(
                 .clickable(onClick = onVerlauf)
                 .padding(horizontal = 8.dp, vertical = 6.dp)
         )
+    }
+}
+
+/** Eine Reihe mit Auswahlfeldern (z. B. Form beim Tremolo): Name links, die Felder daneben. */
+@Composable
+private fun OptionFields(label: String, names: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val colors = LocalAppColors.current
+    val gray = colors.onBackground.copy(alpha = 0.35f)
+    Row(
+        modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Black,
+            color = colors.onBackground,
+            modifier = Modifier.width(52.dp)
+        )
+        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            names.forEachIndexed { index, name ->
+                val active = index == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) colors.rowBg else colors.onBackground.copy(alpha = 0.08f))
+                        .clickable { onSelect(index) }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = name,
+                        color = if (active) Color(0xFFE8607A) else gray,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -420,7 +467,7 @@ private fun PresetFields(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 /**
- * Das Effekte-Fenster der ausgewählten Zeile (Tonhöhen, Delay, Reverb, Radio, 3D).
+ * Das Effekte-Fenster der ausgewählten Zeile (Tonhöhen, Delay, Reverb, Radio, 3D, Tremolo, Filter, Tape-Stop).
  * [extentLength] ist die Länge der Zeile in Takten (für die Verläufe).
  */
 @Composable
@@ -633,6 +680,97 @@ fun EffectsPanel(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                5 -> {
+                    // Tremolo: Rate, Tiefe, Form
+                    val tm = track.tremolo
+                    Column(modifier = Modifier.fillMaxWidth().height(162.dp)) {
+                        FxRow(
+                            label = "Rate", greyed = false, inVerlauf = false, onVerlauf = {},
+                            labels = one(tm[0], RATE_NAMES[rateStage(tm[0])]), showVerlauf = false
+                        ) {
+                            ParamSlider(
+                                value = tm[0].toFloat(), enabled = true,
+                                onChange = { editor.setTremolo(0, Math.round(it * 5f) / 5.0) }
+                            )
+                        }
+                        FxRow(
+                            label = "Tiefe", greyed = false, inVerlauf = false, onVerlauf = {},
+                            labels = one(tm[1], percent(tm[1])), showVerlauf = false
+                        ) {
+                            ParamSlider(
+                                value = tm[1].toFloat(), enabled = true,
+                                onChange = { editor.setTremolo(1, it.toDouble()) }
+                            )
+                        }
+                        OptionFields("Form", SHAPE_NAMES, Math.round(tm[2] * 2.0).toInt().coerceIn(0, 2)) {
+                            editor.setTremolo(2, it / 2.0)
+                        }
+                    }
+                }
+
+                6 -> {
+                    // Filter (Auto-Wah): Rate, Tiefe, Resonanz
+                    val fl = track.filter
+                    Column(modifier = Modifier.fillMaxWidth().height(162.dp)) {
+                        FxRow(
+                            label = "Rate", greyed = false, inVerlauf = false, onVerlauf = {},
+                            labels = one(fl[0], RATE_NAMES[rateStage(fl[0])]), showVerlauf = false
+                        ) {
+                            ParamSlider(
+                                value = fl[0].toFloat(), enabled = true,
+                                onChange = { editor.setFilter(0, Math.round(it * 5f) / 5.0) }
+                            )
+                        }
+                        FxRow(
+                            label = "Tiefe", greyed = false, inVerlauf = false, onVerlauf = {},
+                            labels = one(fl[1], percent(fl[1])), showVerlauf = false
+                        ) {
+                            ParamSlider(
+                                value = fl[1].toFloat(), enabled = true,
+                                onChange = { editor.setFilter(1, it.toDouble()) }
+                            )
+                        }
+                        FxRow(
+                            label = "Reso", greyed = false, inVerlauf = false, onVerlauf = {},
+                            labels = one(fl[2], percent(fl[2])), showVerlauf = false
+                        ) {
+                            ParamSlider(
+                                value = fl[2].toFloat(), enabled = true,
+                                onChange = { editor.setFilter(2, it.toDouble()) }
+                            )
+                        }
+                    }
+                }
+
+                7 -> {
+                    // Tape-Stop: Dauer, Kurve, Richtung (am Ende bzw. Anfang jedes Blocks)
+                    val tp = track.tape
+                    Column(modifier = Modifier.fillMaxWidth().height(162.dp)) {
+                        FxRow(
+                            label = "Dauer", greyed = false, inVerlauf = false, onVerlauf = {},
+                            labels = one(tp[0], if (tp[0] <= 0.0) "aus" else "${num(tp[0] * 2.0)} Takt"),
+                            showVerlauf = false
+                        ) {
+                            ParamSlider(
+                                value = tp[0].toFloat(), enabled = true,
+                                onChange = { editor.setTape(0, it.toDouble()) }
+                            )
+                        }
+                        FxRow(
+                            label = "Kurve", greyed = false, inVerlauf = false, onVerlauf = {},
+                            labels = one(tp[1], percent(tp[1])), showVerlauf = false
+                        ) {
+                            ParamSlider(
+                                value = tp[1].toFloat(), enabled = true,
+                                onChange = { editor.setTape(1, it.toDouble()) }
+                            )
+                        }
+                        OptionFields("Modus", TAPE_DIRS, if (tp[2] >= 0.5) 1 else 0) {
+                            editor.setTape(2, it.toDouble())
                         }
                     }
                 }

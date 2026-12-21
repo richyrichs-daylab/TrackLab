@@ -219,7 +219,8 @@ fun ProjectScreen(
         listOf(
             t.muted, t.volume, t.clips.map { it.muted },
             t.eqGain, t.fxOff, t.delay, t.reverbLevel, t.reverbPreset,
-            t.radio, t.threeDPos, t.threeDAcid, t.acidSync
+            t.radio, t.threeDPos, t.threeDAcid, t.acidSync,
+            t.tremolo, t.filter, t.tape
         )
     }
 
@@ -587,6 +588,19 @@ fun ProjectScreen(
         }
     }
 
+    // ---- Vorschaubild (Cover) für MP3, WAV und Opus ----
+    var coverOpen by remember { mutableStateOf(false) }
+    var coverVersion by remember { mutableIntStateOf(0) }
+    val coverImage = remember(editor.project.id, coverVersion) { com.example.audiomix.data.Cover.load(context, editor.project.id) }
+    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { com.example.audiomix.data.Cover.save(context, editor.project.id, uri) }
+                if (ok) coverVersion++ else Toast.makeText(context, "Das Bild konnte nicht gelesen werden", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     val division = timeline.division(density)
     // ---- Titelzeile: wird zweimal gebaut, damit der Name über dem Lade-Glanz liegen können ----
     @Composable
@@ -598,6 +612,7 @@ fun ProjectScreen(
                 .padding(start = GAP, end = GAP, top = GAP),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Spacer(Modifier.size(36.dp))
             Box(
                 modifier = Modifier.weight(1f).height(20.dp).wrapContentHeight(unbounded = true),
                 contentAlignment = Alignment.Center
@@ -643,6 +658,7 @@ fun ProjectScreen(
                     )
                 }
             }
+            CoverIcon(onClick = { if (!topLayer) coverOpen = true })
         }
     }
 
@@ -1103,6 +1119,20 @@ fun ProjectScreen(
             Box(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
                 TitleRow(topLayer = true)
             }
+        }
+
+        // ---- Vorschaubild-Fenster direkt unter dem Bild-Symbol ----
+        if (coverOpen) {
+            CoverOverlay(
+                image = coverImage,
+                topOffset = GAP + 40.dp,
+                onPick = { coverPicker.launch("image/*") },
+                onDelete = {
+                    com.example.audiomix.data.Cover.delete(context, editor.project.id)
+                    coverVersion++
+                },
+                onClose = { coverOpen = false }
+            )
         }
     }
 

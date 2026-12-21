@@ -48,6 +48,7 @@ object Exporter {
         cancelled = false
         ExportService.begin(app)
         try {
+            val cover = Cover.bytes(app, project.id)
             if (!renderer.prepare()) return null
             renderer.enableParallel()
             AudioImport.progress.set(0)
@@ -81,15 +82,16 @@ object Exporter {
             if (format == ExportFormat.WAV) {
                 val stream = resolver.openOutputStream(uri)
                     ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
-                stream.use { writeWav(it, renderer) }
+                stream.use { writeWav(it, renderer, cover?.let { c -> CoverTags.wavChunk(CoverTags.id3(c)) }) }
             } else if (format == ExportFormat.MP3) {
                 val stream = resolver.openOutputStream(uri)
                     ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
-                stream.use { writeMp3(it, renderer) }
+                stream.use { writeMp3(it, renderer, cover) }
             } else {
                 val pfd = resolver.openFileDescriptor(uri, "rw")
                     ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
                 pfd.use { writeOpus(app, it.fileDescriptor, renderer) }
+                if (cover != null) addOpusCover(resolver, uri, cover)
             }
 
             values.clear()
@@ -116,9 +118,20 @@ object Exporter {
         }
     }
 
-    private fun writeWav(out: OutputStream, renderer: MixRenderer) {
+    /** Opus: das fertige Ogg-File mit Bild im Kommentar-Block neu schreiben (bei Problemen bleibt die Datei ohne Bild). */
+    private fun addOpusCover(resolver: android.content.ContentResolver, uri: Uri, cover: ByteArray) {
+        try {
+            val original = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return
+            val tagged = CoverTags.opus(original, cover) ?: return
+            resolver.openOutputStream(uri, "wt")?.use { it.write(tagged) }
+        } catch (e: Exception) {
+            // ohne Bild weiter
+        }
+    }
+
+    private fun writeWav(out: OutputStream, renderer: MixRenderer, extraChunk: ByteArray?) {
         val total = renderer.totalFrames
-        out.write(wavHeader(total * 4L))
+        out.write(wavHeader(total * 4L, (extraChunk?.size ?: 0).toLong()))
         val chunkFrames = 16384
         val shorts = ShortArray(chunkFrames * 2)
         val bytes = ByteArray(chunkFrames * 4)
@@ -132,12 +145,14 @@ object Exporter {
             position += n
             AudioImport.progress.set((position * 100L / total).toInt().coerceIn(0, 99))
         }
+        if (extraChunk != null) out.write(extraChunk)
         out.flush()
     }
 
-    /** MP3 mit 192 kbit/s über den LAME-Encoder. */
-    private fun writeMp3(out: OutputStream, renderer: MixRenderer) {
+    /** MP3 mit 192 kbit/s über den LAME-Encoder (optional mit Vorschaubild am Anfang). */
+    private fun writeMp3(out: OutputStream, renderer: MixRenderer, cover: ByteArray?) {
         try {
+            if (cover != null) out.write(CoverTags.id3(cover))
             val lame = LameBuilder()
                 .setInSampleRate(MixRenderer.RATE)
                 .setOutSampleRate(MixRenderer.RATE)
@@ -173,11 +188,11 @@ object Exporter {
         }
     }
 
-    private fun wavHeader(dataBytes: Long): ByteArray {
+    private fun wavHeader(dataBytes: Long, extraBytes: Long = 0L): ByteArray {
         val rate = MixRenderer.RATE
         val b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
         b.put("RIFF".toByteArray())
-        b.putInt((36L + dataBytes).toInt())
+        b.putInt((36L + dataBytes + extraBytes).toInt())
         b.put("WAVE".toByteArray())
         b.put("fmt ".toByteArray())
         b.putInt(16)

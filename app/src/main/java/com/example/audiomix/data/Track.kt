@@ -41,6 +41,15 @@ object FxDefaults {
 
     /** Radio (Overdrive): Gain, Tone (0 bis 1). Gain 0 = zunächst unhörbar. */
     val RADIO: List<Double> = listOf(0.0, 0.5)
+
+    /** Tremolo: Rate (Stufe 0 bis 5 als 0 bis 1), Tiefe, Form (0 Sinus, 0.5 Dreieck, 1 Rechteck). Tiefe 0 = aus. */
+    val TREMOLO: List<Double> = listOf(0.4, 0.0, 0.0)
+
+    /** Filter (Auto-Wah): Rate (Stufe 0 bis 5 als 0 bis 1), Tiefe, Resonanz. Tiefe 0 = aus. */
+    val FILTER: List<Double> = listOf(0.4, 0.0, 0.3)
+
+    /** Tape-Stop: Dauer (0 bis 1 = 0 bis 2 Takte), Kurve, Richtung (0 Stopp, 1 Anlauf). Dauer 0 = aus. */
+    val TAPE: List<Double> = listOf(0.0, 0.2, 0.0)
 }
 
 data class Clip(
@@ -231,7 +240,13 @@ data class Track(
     val threeDPos: Int = 0,
     val threeDAcid: Double = 0.0,
     /** Acid taktgleich (Stufen passend zum Takt). Standard: an. */
-    val acidSync: Boolean = true
+    val acidSync: Boolean = true,
+    /** Tremolo: Rate, Tiefe, Form (0 bis 1). */
+    val tremolo: List<Double> = FxDefaults.TREMOLO,
+    /** Filter: Rate, Tiefe, Resonanz (0 bis 1). */
+    val filter: List<Double> = FxDefaults.FILTER,
+    /** Tape-Stop: Dauer, Kurve, Richtung (0 bis 1). */
+    val tape: List<Double> = FxDefaults.TAPE
 ) {
     fun tempo(projectBpm: Int): Double = if (bpm > 0.0) bpm else projectBpm.toDouble()
 
@@ -264,6 +279,9 @@ data class Track(
         put("threeDPos", threeDPos)
         put("threeDAcid", threeDAcid)
         put("acidSync", acidSync)
+        put("tremolo", JSONArray().apply { tremolo.forEach { put(it) } })
+        put("filter", JSONArray().apply { filter.forEach { put(it) } })
+        put("tape", JSONArray().apply { tape.forEach { put(it) } })
         if (name != null) put("name", name)
         put("clips", JSONArray().apply { clips.forEach { put(it.toJson()) } })
     }
@@ -318,7 +336,10 @@ data class Track(
                 radioFadeOut = o.doubleList("radioFadeOut", zero2),
                 threeDPos = o.optInt("threeDPos", 0),
                 threeDAcid = o.optDouble("threeDAcid", 0.0),
-                acidSync = o.optBoolean("acidSync", true)
+                acidSync = o.optBoolean("acidSync", true),
+                tremolo = o.doubleList("tremolo", FxDefaults.TREMOLO),
+                filter = o.doubleList("filter", FxDefaults.FILTER),
+                tape = o.doubleList("tape", FxDefaults.TAPE)
             )
         }
     }

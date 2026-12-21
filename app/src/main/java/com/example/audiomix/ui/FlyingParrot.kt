@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.audiomix.R
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 // Drehpunkt der Flügel (Schulter) im Bild, als Anteil von Breite und Höhe
@@ -55,7 +56,7 @@ fun FlyingParrot(zoneHeight: Dp, bottomPad: Dp = 0.dp) {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "parrotFlap"
@@ -73,17 +74,20 @@ fun FlyingParrot(zoneHeight: Dp, bottomPad: Dp = 0.dp) {
             val edge = 0.2f
             val fade = minOf(f / edge, (1f - f) / edge, 1f).coerceIn(0f, 1f)
             val scale = 0.3f + 0.7f * fade
-            val angle = if (animationsOn) -10f + 65f * flap else 10f
-            val bob = if (animationsOn) sin((flap * PI).toFloat()) else 0f
+            val angle = if (animationsOn) -22f + 62f * flap else 10f
+            // Sanfte Wellenbahn (2 Wellen pro Flug) + Neigung folgt der Bahn
+            val ph = (f * 2f * PI * 2.0).toFloat()
+            val wave = if (animationsOn) sin(ph) else 0f
+            val tilt = if (animationsOn) 8f + 4f * cos(ph) else 0f
 
             Box(
                 modifier = Modifier
                     .offset(
                         x = startX + travel * f,
-                        y = (zoneHeight - birdH) / 2 - zoneHeight * 0.05f * bob
+                        y = (zoneHeight - birdH) / 2 - zoneHeight * 0.07f * wave
                     )
                     .size(width = birdW, height = birdH)
-                    .graphicsLayer(alpha = fade, scaleX = scale, scaleY = scale)
+                    .graphicsLayer(alpha = fade, scaleX = scale, scaleY = scale, rotationZ = tilt)
             ) {
                 // Flügel auf der abgewandten Seite (hinter dem Körper, etwas dunkler)
                 Image(

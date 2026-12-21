@@ -14,6 +14,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,13 +112,14 @@ fun RowInfoBar(
         }
 
         // ---- Lautstärke (neben dem Namen) ----
-        Icon(
-            painter = painterResource(R.drawable.ic_speaker),
+        Image(
+            painter = painterResource(R.drawable.speaker_box),
             contentDescription = "Lautstärke",
-            tint = if (volumeActive) Color(0xFFE8607A) else colors.onBackground,
+            colorFilter = if (volumeActive) ColorFilter.tint(Color(0xFFE8607A)) else null,
             modifier = Modifier
                 .padding(horizontal = 8.dp)
-                .size(28.dp)
+                .height(38.dp)
+                .aspectRatio(0.89f)
                 .clickable(onClick = onVolume)
         )
 

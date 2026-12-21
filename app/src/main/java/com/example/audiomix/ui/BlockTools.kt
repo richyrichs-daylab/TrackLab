@@ -23,10 +23,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.audiomix.R
 
 /** Werkzeugzeile für den ausgewählten Block. */
@@ -59,42 +56,16 @@ fun BlockToolsBar(
             GradientSymbol(check = false, onClick = onStretchCancel)
             GradientSymbol(check = true, onClick = onStretchConfirm)
         } else {
-            Icon(
-                painter = painterResource(R.drawable.ic_scissors),
-                contentDescription = "Teilen",
-                tint = colors.onBackground,
-                modifier = Modifier.size(28.dp).clickable(onClick = onSplit)
-            )
-            Text(
-                text = "Aus-\nschneiden",
-                color = colors.onBackground,
-                fontSize = 15.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.clickable(onClick = onCut)
-            )
-            Text(
-                text = "Dehnen",
-                color = colors.onBackground,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onStretch)
-            )
-            Text(
-                text = "Ein-/Aus-\nblenden",
-                color = colors.onBackground,
-                fontSize = 12.sp,
-                lineHeight = 13.sp,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
+            ToolIcon(R.drawable.ic_v_split, "Teilen", colors.onBackground, onSplit)
+            ToolIcon(R.drawable.ic_v_cut, "Ausschneiden", colors.onBackground, onCut)
+            ToolIcon(R.drawable.ic_v_stretch, "Dehnen", colors.onBackground, onStretch)
+            ToolIcon(
+                R.drawable.ic_v_fade, "Ein-/Ausblenden", colors.onBackground, onFade,
+                Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(
                         if (fadeActive) colors.onBackground.copy(alpha = 0.10f) else Color.Transparent
                     )
-                    .clickable(onClick = onFade)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
             )
             Icon(
                 painter = painterResource(if (clipMuted) R.drawable.ic_speaker_muted else R.drawable.ic_speaker),
@@ -102,22 +73,26 @@ fun BlockToolsBar(
                 tint = if (clipMuted) Color(0xFFE8607A) else colors.onBackground,
                 modifier = Modifier.size(28.dp).clickable(onClick = onMute)
             )
-            Icon(
-                painter = painterResource(R.drawable.ic_copy),
-                contentDescription = "Kopieren",
-                tint = colors.onBackground,
-                modifier = Modifier.size(28.dp).clickable(onClick = onCopy)
-            )
-            if (LocalAppFont.current != null) {
-                AtomicFission(Modifier.clickable(onClick = onDuplicate), colors.onBackground)
-            } else Icon(
-                painter = painterResource(R.drawable.ic_duplicate),
-                contentDescription = "Duplizieren",
-                tint = colors.onBackground,
-                modifier = Modifier.size(28.dp).clickable(onClick = onDuplicate)
-            )
+            ToolIcon(R.drawable.ic_v_copy, "Kopieren", colors.onBackground, onCopy)
+            ToolIcon(R.drawable.ic_v_duplicate, "Duplizieren", colors.onBackground, onDuplicate)
         }
     }
+}
+
+@Composable
+private fun ToolIcon(
+    res: Int,
+    desc: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Icon(
+        painter = painterResource(res),
+        contentDescription = desc,
+        tint = tint,
+        modifier = modifier.size(width = 40.dp, height = 28.dp).clickable(onClick = onClick)
+    )
 }
 
 /** X oder Haken mit rosa Farbverlauf und schwarzem Rahmen. */

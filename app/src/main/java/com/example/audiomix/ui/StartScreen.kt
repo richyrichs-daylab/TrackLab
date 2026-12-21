@@ -233,7 +233,7 @@ private fun ProjectCard(
                 modifier = Modifier.weight(1f).focusRequester(focus)
             )
             Image(
-                painter = painterResource(R.drawable.ic_copy),
+                painter = painterResource(R.drawable.ic_copy2),
                 contentDescription = "Kopieren",
                 colorFilter = ColorFilter.tint(colors.cardText),
                 modifier = Modifier.clickable(onClick = onCopyClick).padding(6.dp).size(28.dp)
@@ -245,10 +245,11 @@ private fun ProjectCard(
                 modifier = Modifier.clickable(onClick = onDeleteClick).padding(6.dp).size(28.dp)
             )
             Spacer(Modifier.width(4.dp))
-            Text(
-                text = "📁",
-                fontSize = 28.sp,
-                modifier = Modifier.clickable(onClick = onExportClick).padding(6.dp)
+            Image(
+                painter = painterResource(R.drawable.ic_save),
+                contentDescription = "Speichern",
+                colorFilter = ColorFilter.tint(colors.cardText),
+                modifier = Modifier.clickable(onClick = onExportClick).padding(6.dp).size(28.dp)
             )
         } else {
             Text(

@@ -210,6 +210,21 @@ class ProjectEditor(
 
     fun setAcidSync(on: Boolean) = mapSelected { t -> t.copy(acidSync = on) }
 
+    /** Tremolo-Regler (0 Rate, 1 Tiefe, 2 Form), Wert 0 bis 1. */
+    fun setTremolo(param: Int, value: Double) = mapSelected { t ->
+        t.copy(tremolo = t.tremolo.toMutableList().also { it[param] = value.coerceIn(0.0, 1.0) })
+    }
+
+    /** Filter-Regler (0 Rate, 1 Tiefe, 2 Resonanz), Wert 0 bis 1. */
+    fun setFilter(param: Int, value: Double) = mapSelected { t ->
+        t.copy(filter = t.filter.toMutableList().also { it[param] = value.coerceIn(0.0, 1.0) })
+    }
+
+    /** Tape-Stop-Regler (0 Dauer, 1 Kurve, 2 Richtung), Wert 0 bis 1. */
+    fun setTape(param: Int, value: Double) = mapSelected { t ->
+        t.copy(tape = t.tape.toMutableList().also { it[param] = value.coerceIn(0.0, 1.0) })
+    }
+
     /** Schaltet einen Effekt ("pitch", "delay", "reverb", "radio", "3d") an oder aus (Standard: an). */
     fun setFxEnabled(key: String, enabled: Boolean) = mapSelected { t ->
         t.copy(fxOff = if (enabled) t.fxOff - key else t.fxOff + key)
@@ -244,6 +259,9 @@ class ProjectEditor(
                 threeDAcid = 0.0,
                 acidSync = true
             )
+            "tremolo" -> t.copy(tremolo = FxDefaults.TREMOLO)
+            "filter" -> t.copy(filter = FxDefaults.FILTER)
+            "tape" -> t.copy(tape = FxDefaults.TAPE)
             else -> t
         }
     }
