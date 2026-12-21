@@ -53,7 +53,9 @@ android {
 }
 
 dependencies {
-    implementation("com.github.naman14:TAndroidLame:1.1") // MP3-Encoder (LAME)
+    implementation("com.github.naman14:TAndroidLame:1.1") { // MP3-Encoder (LAME)
+        exclude(group = "com.android.support") // alte Bibliotheken, sonst "Duplicate class"
+    }
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")
