@@ -1,0 +1,44 @@
+name: Release veröffentlichen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Schlüssel entpacken
+        run: base64 -d app/signing/keystore.b64 > app/signing/audiomix.jks
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Schriften laden
+        run: |
+          mkdir -p app/src/main/res/font
+          B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -fsSL "$B/fredoka/Fredoka%5Bwdth%2Cwght%5D.ttf" -o app/src/main/res/font/fredoka.ttf || true
+          curl -fsSL "$B/russoone/RussoOne-Regular.ttf" -o app/src/main/res/font/russoone.ttf || true
+          curl -fsSL "$B/spacemono/SpaceMono-Regular.ttf" -o app/src/main/res/font/spacemono.ttf || true
+          for f in app/src/main/res/font/*.ttf; do [ -s "$f" ] || rm -f "$f"; done
+
+      - name: Frische APK bauen
+        run: |
+          gradle clean assembleDebug --no-build-cache
+          cp app/build/outputs/apk/debug/app-debug.apk TrackLab.apk
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v0.5.$GITHUB_RUN_NUMBER" TrackLab.apk --target "$GITHUB_SHA" --title "TrackLab 0.5.$GITHUB_RUN_NUMBER" --generate-notes --latest
