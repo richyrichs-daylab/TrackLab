@@ -1,5 +1,6 @@
 package com.example.audiomix.ui
 
+import com.example.audiomix.data.CustomSounds
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -138,7 +139,14 @@ fun PatternRoll(
     val appFont = LocalAppFont.current
     val measurer = rememberTextMeasurer()
     val names = Sounds.laneNames(type, instrument)
-    val laneCount = names.size
+    val custom = if (type == TrackType.EFFECT && instrument != 0) CustomSounds.list(instrument) else null
+    val laneCount = Sounds.laneCount(type, instrument)
+    val ownLists = CustomSounds.lists.filter { it.sounds.isNotEmpty() }
+    // Auswahl erst, sobald eine eigene Liste Sounds hat
+    val showLists = type == TrackType.EFFECT && (ownLists.isNotEmpty() || instrument != 0)
+    val chips: List<Pair<Int, String>> =
+        if (type == TrackType.SYNTH) Sounds.INSTRUMENTS.mapIndexed { i, n -> i to n }
+        else listOf(0 to "Effekte") + ownLists.map { it.id to it.name }
     var depth by remember { mutableStateOf(overviewDivision.coerceIn(0.5, 64.0)) }
     fun nextDepth() {
         val i = DEPTHS.indexOfFirst { it == depth }
@@ -195,13 +203,13 @@ fun PatternRoll(
             }
     ) {
       Column {
-        if (type == TrackType.SYNTH) {
+        if (type == TrackType.SYNTH || showLists) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 DepthChip(depthLabel, onClick = { nextDepth() })
-                Sounds.INSTRUMENTS.forEachIndexed { i, label ->
+                chips.forEach { (i, label) ->
                     val sel = i == instrument
                     Box(
                         modifier = Modifier
@@ -230,7 +238,7 @@ fun PatternRoll(
             Row {
                 // Symbol und Name der Tonzeilen
                 Column(Modifier.width(LABEL_W_DP.dp)) {
-                    if (type == TrackType.SYNTH) {
+                    if (type == TrackType.SYNTH || showLists) {
                         Spacer(Modifier.height(HEADER_H_DP.dp))
                     } else {
                         Box(Modifier.height(HEADER_H_DP.dp).padding(start = 10.dp), contentAlignment = Alignment.CenterStart) {
@@ -238,12 +246,14 @@ fun PatternRoll(
                         }
                     }
                     for (row in 0 until laneCount) {
-                        val lane = Sounds.laneAtRow(type, row)
-                        val name = names[lane]
+                        val lane = Sounds.laneAtRow(type, row, instrument)
+                        val own = custom?.sounds?.getOrNull(row)
+                        val name = if (type == TrackType.EFFECT && instrument != 0) own?.name.orEmpty() else names[lane]
                         Row(
                             modifier = Modifier.height(laneDp.dp).padding(start = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            if (own != null) SoundIcon(own, minOf(30f, laneDp - 6f)) else
                             Box(
                                 modifier = Modifier.size(minOf(30f, laneDp - 6f).dp).clip(CircleShape).background(Color.White),
                                 contentAlignment = Alignment.Center
@@ -273,7 +283,7 @@ fun PatternRoll(
                         modifier = Modifier
                             .width(totalWidth)
                             .height(canvasHeight)
-                            .pointerInput(cells, laneCount, depth, laneDp, fast) {
+                            .pointerInput(cells, laneCount, depth, laneDp, fast, instrument, custom) {
                                 val onCellTap: (androidx.compose.ui.geometry.Offset) -> Unit = { off ->
                                     val cw = (CELL_W_DP + CELL_GAP_DP).dp.toPx()
                                     val headerH = HEADER_H_DP.dp.toPx()
@@ -282,7 +292,7 @@ fun PatternRoll(
                                         val row = ((off.y - headerH) / laneH).toInt()
                                         val cell = (off.x / cw).toInt()
                                         if (row in 0 until laneCount && cell in 0 until cells) {
-                                            latestToggle.value(Sounds.laneAtRow(type, row), cell * step)
+                                            latestToggle.value(Sounds.laneAtRow(type, row, instrument), cell * step)
                                         }
                                     }
                                 }
@@ -309,7 +319,7 @@ fun PatternRoll(
 
                         // Felder
                         for (row in 0 until laneCount) {
-                            val lane = Sounds.laneAtRow(type, row)
+                            val lane = Sounds.laneAtRow(type, row, instrument)
                             val y = headerH + row * laneH + 3.dp.toPx()
                             for (cell in 0 until cells) {
                                 val on = (lane * CELL_BASE + cell * step) in clip.pattern

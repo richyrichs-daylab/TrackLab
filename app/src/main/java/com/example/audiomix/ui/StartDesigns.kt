@@ -829,7 +829,8 @@ private fun DesignCard(
     val style = TextStyle(color = Color.Black, fontSize = textSize, fontFamily = font)
     val glow = if (atomic) Color(0x55000000) else Color.White
 
-    Row(
+    Mirrored {
+Row(
         modifier = modifier
             .fillMaxWidth()
             .height(u * 232f)
@@ -901,6 +902,7 @@ private fun DesignCard(
             )
         }
     }
+}
 }
 
 private fun formatDur(ms: Long): String {

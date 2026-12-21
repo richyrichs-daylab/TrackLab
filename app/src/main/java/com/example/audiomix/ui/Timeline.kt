@@ -524,10 +524,10 @@ fun Timeline(
                         if (y + rowH < rowsTop || y > h) return@forEachIndexed
                         val isPattern = t.type != TrackType.AUDIO
                         val rowTempo = if (t.bpm > 0.0) t.bpm else editor.project.bpm.toDouble()
-                        val laneCount = Sounds.laneCount(t.type)
 
                         t.clips.forEach { original ->
                             val c = if (ghost != null && ghost.id == original.id) ghost else original
+                            val laneCount = maxOf(1, Sounds.laneCount(t.type, c.instrument))
                             if (c.endBar * barPx - scroll < 0f || c.startBar * barPx - scroll > w) {
                                 return@forEach
                             }
@@ -571,14 +571,16 @@ fun Timeline(
                                     for (code in tile.pattern) {
                                         val lane = code / CELL_BASE
                                         val cell = code % CELL_BASE
-                                        if (lane >= laneCount) continue
+                                        if (c.instrument == 0 && lane >= laneCount) continue
                                         val pos = tile.startBar + cell * cellBars
                                         if (pos >= tile.endBar - 1e-9) continue
                                         val hx = (pos * barPx - scroll).toFloat()
                                         if (hx + tw < 0f || hx > w) continue
+                                        val laneRow = Sounds.rowOfLane(t.type, lane, c.instrument)
+                                        if (laneRow < 0) continue
                                         drawRect(
                                             tickColor,
-                                            Offset(hx, top + 8.dp.toPx() + Sounds.rowOfLane(t.type, lane) * bandH + bandH * 0.15f),
+                                            Offset(hx, top + 8.dp.toPx() + laneRow * bandH + bandH * 0.15f),
                                             Size(tw, bandH * 0.7f),
                                             alpha = fade
                                         )

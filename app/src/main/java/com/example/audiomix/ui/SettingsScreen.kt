@@ -1,5 +1,6 @@
 package com.example.audiomix.ui
 
+import androidx.compose.ui.draw.blur
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.asImageBitmap
@@ -83,6 +84,7 @@ fun SettingsScreen(
     val gradient = Brush.horizontalGradient(listOf(Color(0xFFE8607A), Color(0xFF8E2C75)))
     val headingStyle = TextStyle(brush = gradient, fontSize = 38.sp, fontWeight = FontWeight.Black)
 
+    var blurred by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -112,14 +114,17 @@ fun SettingsScreen(
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = if (Lefty.on) Arrangement.Start else Arrangement.SpaceBetween
         ) {
+            val label = @Composable {
             Text(
                 text = label,
                 color = colors.onBackground,
                 fontSize = SmallSp,
                 fontFamily = smallFont
             )
+            }
+            val toggle = @Composable {
             if (atomic) AtomicRadToggle(checked, onChange) else Switch(
                 checked = checked,
                 onCheckedChange = onChange,
@@ -129,6 +134,15 @@ fun SettingsScreen(
                     checkedBorderColor = Color(0xFFE0703C)
                 )
             )
+            }
+            if (Lefty.on) {
+                toggle()
+                Spacer(Modifier.width(12.dp))
+                label()
+            } else {
+                label()
+                toggle()
+            }
         }
     }
 
@@ -166,6 +180,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .blur(if (blurred) 8.dp else 0.dp)
             .systemBarsPadding()
     ) {
         Column(
@@ -177,6 +192,7 @@ fun SettingsScreen(
             // ---- Design ----
             Heading("Design")
             Spacer(Modifier.height(8.dp))
+            SwitchRow("Linkshänder?", Lefty.on, Lefty::set)
             SwitchRow("Dark mode?", darkMode, onDarkModeChange)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -273,6 +289,13 @@ fun SettingsScreen(
             Item("Automatik") {
                 Toast.makeText(context, "Automatik ist noch ohne Funktion", Toast.LENGTH_SHORT).show()
             }
+
+            Spacer(Modifier.height(40.dp))
+
+            // ---- Sounds ----
+            Heading("Sounds")
+            Spacer(Modifier.height(8.dp))
+            SoundSection(SmallSp, smallFont) { blurred = it }
         }
 
         // ---- Zurück-Pfeil oben rechts ----
@@ -281,8 +304,8 @@ fun SettingsScreen(
             color = colors.onBackground,
             fontSize = 40.sp,
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 12.dp, end = 8.dp)
+                .align(if (Lefty.on) Alignment.TopStart else Alignment.TopEnd)
+                .padding(top = 12.dp, start = 8.dp, end = 8.dp)
                 .clickable(onClick = onClose)
                 .padding(8.dp)
         )

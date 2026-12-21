@@ -604,7 +604,9 @@ fun ProjectScreen(
     val division = timeline.division(density)
     // ---- Titelzeile: wird zweimal gebaut, damit der Name über dem Lade-Glanz liegen können ----
     @Composable
-    fun TitleRow(topLayer: Boolean) {
+    fun TitleMirrored {
+Row(topLayer: Boolean) {
+Unmirrored {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -661,6 +663,8 @@ fun ProjectScreen(
             CoverIcon(onClick = { if (!topLayer) coverOpen = true })
         }
     }
+}
+}
 
     val grayAmount by animateFloatAsState(if (scrubbing) 0.12f else 0f, tween(150), label = "scrubGray")
     Box(
@@ -673,11 +677,13 @@ fun ProjectScreen(
             TitleRow(topLayer = false)
 
             // ---- Button-Zeile: alle Abstände gleich (GAP) ----
-            Row(
+            Mirrored {
+Row(
                 modifier = Modifier.fillMaxWidth().padding(GAP),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(GAP)
             ) {
+Unmirrored {
                 Box(modifier = Modifier.scrubBlur(scrubbing).swipeVertical(onDown = { plusMenu = true })) {
                     PlaceholderButton(label = "+", size = 44.dp, onClick = { plusMenu = true })
                     DropdownMenu(
@@ -827,6 +833,8 @@ fun ProjectScreen(
                     )
                 }
             }
+}
+}
 
             // ---- Zeitleiste (mit der Musikrolle als Fläche darüber) ----
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {

@@ -27,6 +27,8 @@ class MainActivity : ComponentActivity() {
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        com.example.audiomix.data.CustomSounds.init(applicationContext)
+        com.example.audiomix.ui.Lefty.init(applicationContext)
         enableEdgeToEdge()
         SplashIntro.attach(this)
         SplashIntro.remember(this)

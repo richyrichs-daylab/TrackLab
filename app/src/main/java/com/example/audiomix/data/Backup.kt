@@ -46,6 +46,9 @@ object Backup {
                 for (file in projectFiles) {
                     addFile(zip, "projects/${file.name}", file)
                 }
+                for (file in File(app.filesDir, "sounds").listFiles().orEmpty()) {
+                    addFile(zip, "sounds/${file.name}", file)
+                }
                 val audioRoot = File(app.filesDir, "audio")
                 for (dir in audioRoot.listFiles { f -> f.isDirectory }.orEmpty()) {
                     if (!File(projectsDir, "${dir.name}.json").exists()) continue
@@ -108,6 +111,15 @@ object Backup {
                                     File(projectsDir, "$id.json").writeText(text)
                                     imported++
                                 }
+                            }
+                        } else if (parts.size == 2 && parts[0] == "sounds" && nameRegex.matches(parts[1])) {
+                            if (parts[1] == "index.json") {
+                                val temp = File(app.cacheDir, "sounds-index.json")
+                                temp.outputStream().use { out -> zip.copyTo(out) }
+                                CustomSounds.merge(temp)
+                            } else {
+                                val target = CustomSounds.file(parts[1])
+                                if (!target.exists()) target.outputStream().use { out -> zip.copyTo(out) }
                             }
                         } else if (parts.size == 3 && parts[0] == "audio") {
                             val id = parts[1]

@@ -87,13 +87,22 @@ object Sounds {
     /** Reihenfolge der Effekt-Zeilen auf dem Bildschirm: alle Trommeln zuerst. */
     private val effectOrder = intArrayOf(0, 9, 10, 11, 12, 23, 24, 25, 1, 2, 3, 4, 5, 6, 7, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
 
-    /** Tonzeile, die in der Bildschirm-Reihe [row] angezeigt wird. */
-    fun laneAtRow(type: TrackType, row: Int): Int =
-        if (type == TrackType.SYNTH) synthOrder[row] else effectOrder[row]
+    /** Eigene Liste: nur bei Effekten, [instrument] ist dann die Listen-Nummer. */
+    private fun custom(type: TrackType, instrument: Int) = type == TrackType.EFFECT && instrument != 0
 
-    /** Bildschirm-Reihe der Tonzeile [lane]. */
-    fun rowOfLane(type: TrackType, lane: Int): Int =
-        if (type == TrackType.SYNTH) synthOrder.indexOf(lane) else effectOrder.indexOf(lane)
+    /** Tonzeile, die in der Bildschirm-Reihe [row] angezeigt wird. */
+    fun laneAtRow(type: TrackType, row: Int, instrument: Int = 0): Int = when {
+        custom(type, instrument) -> CustomSounds.list(instrument)?.sounds?.getOrNull(row)?.slot ?: 0
+        type == TrackType.SYNTH -> synthOrder[row]
+        else -> effectOrder[row]
+    }
+
+    /** Bildschirm-Reihe der Tonzeile [lane], -1 wenn gelöscht. */
+    fun rowOfLane(type: TrackType, lane: Int, instrument: Int = 0): Int = when {
+        custom(type, instrument) -> CustomSounds.list(instrument)?.sounds?.indexOfFirst { it.slot == lane } ?: -1
+        type == TrackType.SYNTH -> synthOrder.indexOf(lane)
+        else -> effectOrder.indexOf(lane)
+    }
 
     /** Lädt eine Aufnahme aus resources/sounds (16 Bit, Mono, 44,1 kHz). */
     private fun drum(number: Int): ShortArray = sample("trommel$number")
@@ -140,16 +149,23 @@ object Sounds {
                 2 -> bassSet
                 else -> synthSet
             }
+        } else if (instrument != 0) {
+            CustomSounds.set(instrument)
         } else {
             effectSet
         }
 
     fun lane(type: TrackType, lane: Int, instrument: Int = 0): ShortArray {
         val s = set(type, instrument)
+        if (custom(type, instrument)) return s.getOrNull(lane) ?: ShortArray(0)
         return s[lane.coerceIn(0, s.size - 1)]
     }
 
-    fun laneCount(type: TrackType): Int = if (type == TrackType.SYNTH) synthMidi.size else effectOrder.size
+    fun laneCount(type: TrackType, instrument: Int = 0): Int = when {
+        custom(type, instrument) -> CustomSounds.list(instrument)?.sounds?.size ?: 0
+        type == TrackType.SYNTH -> synthMidi.size
+        else -> effectOrder.size
+    }
 
     private fun noteName(midi: Int): String {
         val names = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "H")

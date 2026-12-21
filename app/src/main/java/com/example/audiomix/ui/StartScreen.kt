@@ -209,7 +209,8 @@ private fun ProjectCard(
     val focus = remember { FocusRequester() }
     LaunchedEffect(editing) { if (editing) focus.requestFocus() }
 
-    Row(
+    Mirrored {
+Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(76.dp)
@@ -271,6 +272,7 @@ private fun ProjectCard(
             }
         }
     }
+}
 }
 
 private fun formatDuration(ms: Long): String {
