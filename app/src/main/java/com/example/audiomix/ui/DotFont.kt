@@ -1,5 +1,7 @@
 package com.example.audiomix.ui
 
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -46,7 +48,8 @@ fun dotColumns(text: String): Int =
 @Composable
 fun DotText(text: String, brush: Brush, pitch: Dp, modifier: Modifier = Modifier) {
     val cols = dotColumns(text)
-    Canvas(modifier.then(Modifier.size(pitch * cols, pitch * 9))) {
+    // Eigene Ebene: die Punkte werden einmal gezeichnet und beim Scrollen nur verschoben
+    Canvas(modifier.then(Modifier.size(pitch * cols, pitch * 9)).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         val p = pitch.toPx()
         var x = 0
         for (ch in text) {

@@ -3,14 +3,19 @@ package com.example.audiomix.ui
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -29,14 +34,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,12 +51,12 @@ import kotlin.math.pow
 
 private const val MIN_BPM = 6
 private const val MAX_BPM = 400
-private val ITEM_H = 40.dp
-private const val SIDE_ITEMS = 4
+private val ITEM_H = 27.dp
+private const val SIDE_ITEMS = 5
 
 /**
  * BPM-Rad: öffnet sich beim Herunterziehen der BPM-Anzeige.
- * Die Zahlen werden zum Rand hin schnell kleiner und verschwinden im Nebel.
+ * Die Zahlen werden zum Rand hin kleiner und verblassen.
  * Rosa Rahmen = gewählte Zahl, schwarzer Haken-Balken = übernehmen. Außen tippen = abbrechen.
  */
 @Composable
@@ -88,103 +90,98 @@ fun BpmWheel(current: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
 
     Popup(
         alignment = Alignment.TopStart,
-        offset = IntOffset(0, with(density) { 48.dp.roundToPx() }),
+        offset = IntOffset(0, with(density) { 38.dp.roundToPx() }),
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true)
     ) {
-        Box(Modifier.width(128.dp).height(wheelHeight)) {
-            // Rad mit Nebel an den Enden
+        Box(Modifier.width(98.dp).height(wheelHeight)) {
+            // Weißer Streifen
             Box(
                 Modifier
-                    .width(68.dp)
+                    .offset(x = 4.5.dp)
+                    .width(51.dp)
                     .fillMaxHeight()
-                    .shadow(8.dp, RoundedCornerShape(18.dp))
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(panel)
-            ) {
-                LazyColumn(
-                    state = state,
-                    flingBehavior = fling,
-                    contentPadding = PaddingValues(vertical = ITEM_H * SIDE_ITEMS),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(count) { i ->
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(ITEM_H)
-                                .graphicsLayer {
-                                    val info = state.layoutInfo
-                                    val item = info.visibleItemsInfo.firstOrNull { it.index == i }
-                                    if (item == null) {
-                                        alpha = 0f
-                                    } else {
-                                        val middle = info.viewportSize.height / 2f
-                                        val dist = abs(item.offset + item.size / 2f - middle) / itemPx
-                                        val s = exp(-0.5 * dist).toFloat()
-                                        scaleX = s
-                                        scaleY = s
-                                        alpha = (1f - dist / (SIDE_ITEMS + 0.4f)).coerceIn(0f, 1f).pow(1.6f)
-                                    }
-                                }
-                                .clickable { scope.launch { state.animateScrollToItem(i) } },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = (MIN_BPM + i).toString(),
-                                color = colors.onBackground,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = LocalAppFont.current,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-                // Nebel oben und unten
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to panel,
-                                0.32f to panel.copy(alpha = 0f),
-                                0.68f to panel.copy(alpha = 0f),
-                                1f to panel
-                            )
-                        )
-                )
-            }
+                    .background(panel, RoundedCornerShape(7.dp))
+            )
 
             // Übernehmen-Balken (schwarz, rosa Haken) hinter dem Rahmen
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
                     .offset(x = 40.dp)
-                    .width(88.dp)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(topEnd = 14.dp, bottomEnd = 14.dp))
+                    .width(58.dp)
+                    .height(33.dp)
+                    .clip(RoundedCornerShape(topEnd = 9.dp, bottomEnd = 9.dp))
                     .background(Color.Black)
-                    .clickable { onConfirm(MIN_BPM + selected) },
-                contentAlignment = Alignment.Center
+                    .clickable { onConfirm(MIN_BPM + selected) }
             ) {
-                Text(
-                    text = "✓",
-                    color = pink,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier.padding(start = 30.dp)
-                )
+                Canvas(Modifier.align(Alignment.CenterEnd).padding(end = 9.dp).size(20.dp)) {
+                    val u = size.width / 60f
+                    val check = Path().apply {
+                        moveTo(0f, 40f * u)
+                        lineTo(8f * u, 30f * u)
+                        lineTo(17f * u, 40f * u)
+                        lineTo(42f * u, 0f)
+                        lineTo(55f * u, 9f * u)
+                        lineTo(17f * u, 58f * u)
+                        close()
+                    }
+                    translate(5f * u, 7f * u) { drawPath(check, Color(0xFF15150C)) }
+                    drawPath(check, pink)
+                }
             }
 
-            // Rosa Rahmen um die gewählte Zahl
+            // Rosa Rahmen mit weißem Feld
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
-                    .width(68.dp)
-                    .height(42.dp)
-                    .border(3.dp, pink, RoundedCornerShape(14.dp))
+                    .width(60.dp)
+                    .height(33.dp)
+                    .background(pink, RoundedCornerShape(9.dp))
+                    .padding(horizontal = 4.5.dp, vertical = 3.dp)
+                    .background(panel, RoundedCornerShape(7.dp))
             )
+
+            // Die Zahlen: nach oben und unten kleiner und blasser
+            LazyColumn(
+                state = state,
+                flingBehavior = fling,
+                contentPadding = PaddingValues(vertical = ITEM_H * SIDE_ITEMS),
+                modifier = Modifier.offset(x = 4.5.dp).width(51.dp).fillMaxHeight()
+            ) {
+                items(count) { i ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(ITEM_H)
+                            .graphicsLayer {
+                                val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == i }
+                                // offset 0 = Mitte (der obere Innenabstand ist schon abgezogen)
+                                val dist = if (item == null) SIDE_ITEMS + 1f else abs(item.offset) / itemPx
+                                val f = (1f - dist / (SIDE_ITEMS + 0.6f)).coerceIn(0f, 1f)
+                                val s = f.pow(0.8f)
+                                scaleX = s
+                                scaleY = s
+                                alpha = f.pow(1.1f)
+                            }
+                            .clickable { scope.launch { state.animateScrollToItem(i) } },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = (MIN_BPM + i).toString(),
+                            maxLines = 1,
+                            softWrap = false,
+                            style = TextStyle(
+                                color = colors.onBackground,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.SansSerif,
+                                textGeometricTransform = TextGeometricTransform(scaleX = 1.08f)
+                            )
+                        )
+                    }
+                }
+            }
         }
     }
 }

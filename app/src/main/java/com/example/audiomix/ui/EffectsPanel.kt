@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -306,6 +308,38 @@ private fun EffectTabs(
     }
 }
 
+private fun num(v: Double, digits: Int = 1): String = String.format(java.util.Locale.GERMANY, "%.${digits}f", v)
+
+private fun percent(v: Double): String = "${Math.round(v * 100)} %"
+
+private fun hertz(v: Double): String = if (v < 1000) "${Math.round(v)} Hz" else "${num(v / 1000)} kHz"
+
+/** Kleine Werte über den Reglerknöpfen. Jeder Eintrag: Position (0 bis 1) und Text. */
+@Composable
+private fun ValueLabels(labels: List<Pair<Float, String>>, marginDp: Int, modifier: Modifier = Modifier) {
+    val colors = LocalAppColors.current
+    // Liegen zwei Knöpfe dicht beieinander, werden die Werte zusammengefasst
+    val shown = if (labels.size == 2 && labels[1].first - labels[0].first < 0.2f) {
+        listOf((labels[0].first + labels[1].first) / 2f to "${labels[0].second} | ${labels[1].second}")
+    } else {
+        labels
+    }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth().height(13.dp)) {
+        val track = maxWidth - (marginDp * 2).dp
+        shown.forEach { (pos, text) ->
+            Text(
+                text = text,
+                color = colors.onBackground,
+                fontSize = 11.sp,
+                lineHeight = 12.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.offset(x = marginDp.dp + track * pos - 55.dp).width(110.dp)
+            )
+        }
+    }
+}
+
 /** Eine Reihe: Name, Regler (oder Verlauf-Regler) und der "Verlauf"-Knopf. */
 @Composable
 private fun FxRow(
@@ -313,6 +347,7 @@ private fun FxRow(
     greyed: Boolean,
     inVerlauf: Boolean,
     onVerlauf: () -> Unit,
+    labels: List<Pair<Float, String>>,
     content: @Composable () -> Unit
 ) {
     val colors = LocalAppColors.current
@@ -328,7 +363,10 @@ private fun FxRow(
             color = if (greyed) gray else colors.onBackground,
             modifier = Modifier.width(52.dp)
         )
-        Box(modifier = Modifier.weight(1f)) { content() }
+        Box(modifier = Modifier.weight(1f).height(54.dp), contentAlignment = Alignment.Center) {
+            content()
+            ValueLabels(labels, if (inVerlauf) 28 else 22, Modifier.align(Alignment.TopCenter))
+        }
         Text(
             text = "Verlauf",
             fontSize = 14.sp,
@@ -405,6 +443,16 @@ fun EffectsPanel(
     fun frac(bars: Double): Float =
         if (extentLength > 0.0) (bars / extentLength).toFloat().coerceIn(0f, 1f) else 0f
 
+    val bpm = editor.project.bpm.toDouble()
+
+    // Dauer von Ein- und Ausblenden in Sekunden
+    fun fadeLabels(inBars: Double, outBars: Double): List<Pair<Float, String>> = listOf(
+        frac(inBars) to "${num(inBars * 240.0 / bpm)} s",
+        1f - frac(outBars) to "${num(outBars * 240.0 / bpm)} s"
+    )
+
+    fun one(pos: Double, text: String): List<Pair<Float, String>> = listOf(pos.toFloat() to text)
+
     fun noBlocks() {
         Toast.makeText(context, "Die Zeile hat noch keine Blöcke", Toast.LENGTH_SHORT).show()
     }
@@ -429,7 +477,12 @@ fun EffectsPanel(
                             label = BAND_NAMES[band],
                             greyed = greyed,
                             inVerlauf = inVerlauf,
-                            onVerlauf = { onVerlauf(if (inVerlauf) null else band) }
+                            onVerlauf = { onVerlauf(if (inVerlauf) null else band) },
+                            labels = if (inVerlauf) fadeLabels(track.eqFadeIn[band], track.eqFadeOut[band]) else {
+                                val range = if (band == 1) 12 else 24
+                                val db = track.eqGain[band]
+                                one((db + range) / (2.0 * range), "${if (db > 0) "+" else ""}$db dB")
+                            }
                         ) {
                             if (inVerlauf) {
                                 FadeSlider(
@@ -465,7 +518,16 @@ fun EffectsPanel(
                             label = DELAY_NAMES[p],
                             greyed = greyed,
                             inVerlauf = inVerlauf,
-                            onVerlauf = { onVerlauf(if (inVerlauf) null else p) }
+                            onVerlauf = { onVerlauf(if (inVerlauf) null else p) },
+                            labels = if (inVerlauf) fadeLabels(track.delayFadeIn[p], track.delayFadeOut[p]) else {
+                                val v = track.delay[p]
+                                val ms = 50.0 + v * 950.0
+                                one(v, when (p) {
+                                    0 -> percent(v * 0.9)
+                                    1 -> if (ms < 1000) "${Math.round(ms)} ms" else "${num(ms / 1000)} s"
+                                    else -> percent(v)
+                                })
+                            }
                         ) {
                             if (inVerlauf) {
                                 FadeSlider(
@@ -498,7 +560,9 @@ fun EffectsPanel(
                         label = "Level",
                         greyed = false,
                         inVerlauf = inVerlauf,
-                        onVerlauf = { onVerlauf(if (inVerlauf) null else 0) }
+                        onVerlauf = { onVerlauf(if (inVerlauf) null else 0) },
+                        labels = if (inVerlauf) fadeLabels(track.reverbFadeIn, track.reverbFadeOut)
+                            else one(track.reverbLevel, percent(track.reverbLevel))
                     ) {
                         if (inVerlauf) {
                             FadeSlider(
@@ -541,7 +605,11 @@ fun EffectsPanel(
                                     label = RADIO_NAMES[p],
                                     greyed = greyed,
                                     inVerlauf = inVerlauf,
-                                    onVerlauf = { onVerlauf(if (inVerlauf) null else p) }
+                                    onVerlauf = { onVerlauf(if (inVerlauf) null else p) },
+                                    labels = if (inVerlauf) fadeLabels(track.radioFadeIn[p], track.radioFadeOut[p]) else {
+                                        val v = track.radio[p]
+                                        one(v, if (p == 0) percent(v) else hertz(500.0 + v * v * 14000.0))
+                                    }
                                 ) {
                                     if (inVerlauf) {
                                         FadeSlider(
@@ -589,6 +657,16 @@ fun EffectsPanel(
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                            val acid = track.threeDAcid
+                            val acidHz = when {
+                                acid <= 0.0 -> 0.0
+                                track.acidSync -> {
+                                    val level = Math.round(acid * 7).toInt().coerceIn(1, 7)
+                                    0.5 * (1 shl (level - 1)) * bpm / 240.0
+                                }
+                                else -> 0.25 + 11.75 * acid * acid
+                            }
+                            ValueLabels(one(acid, "${num(acidHz, 2)} Hz"), 22)
                             ParamSlider(
                                 value = track.threeDAcid.toFloat(),
                                 enabled = true,

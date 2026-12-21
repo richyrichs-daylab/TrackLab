@@ -1,6 +1,8 @@
 package com.example.audiomix.ui
 
+import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.compose.ui.graphics.asImageBitmap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -191,7 +192,7 @@ fun SettingsScreen(
 
             // ---- App-Icon (Tippen oder Gedrückthalten) ----
             Spacer(Modifier.height(16.dp))
-            val iconRes = listOf(R.drawable.app_icon_1, R.drawable.app_icon_2, R.drawable.app_icon_3, R.drawable.app_icon_4, R.drawable.app_icon_5, R.drawable.app_icon_6)
+            val iconRes = listOf(R.drawable.app_icon_1, R.drawable.app_icon_2, R.drawable.app_icon_3, R.drawable.app_icon_5, R.drawable.app_icon_6, R.drawable.app_icon_7, R.drawable.app_icon_8)
             var activeIcon by remember { mutableStateOf(AppIcons.current(context)) }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             iconRes.chunked(4).forEachIndexed { rowIndex, rowIcons ->
@@ -200,15 +201,22 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 rowIcons.forEachIndexed { col, res ->
-                    val i = rowIndex * 4 + col
+                    val pos = rowIndex * 4 + col
+                    val i = if (pos < 3) pos else pos + 1 // Icon 4 entfernt
                     val choose = {
                         if (i != activeIcon) {
                             AppIcons.set(context, i)
                             activeIcon = i
                         }
                     }
+                    // Verkleinert laden: große Bilder bremsen sonst das Scrollen
+                    val thumb = remember(res) {
+                        BitmapFactory.decodeResource(
+                            context.resources, res, BitmapFactory.Options().apply { inSampleSize = 2 }
+                        ).asImageBitmap()
+                    }
                     Image(
-                        painter = painterResource(res),
+                        bitmap = thumb,
                         contentDescription = null,
                         modifier = Modifier
                             .weight(1f)

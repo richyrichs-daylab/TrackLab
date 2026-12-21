@@ -15,7 +15,7 @@ android {
         applicationId = "com.example.audiomix"
         minSdk = 29
         targetSdk = 35
-        versionCode = 100 + runNumber
+        versionCode = (System.currentTimeMillis() / 60000).toInt() // steigt über alle Workflows hinweg
         versionName = "0.5.$runNumber"
     }
 
@@ -30,6 +30,7 @@ android {
 
     buildTypes {
         getByName("debug") {
+            isDebuggable = false // debugbar = ruckelig
             if (file("signing/audiomix.jks").exists()) {
                 signingConfig = signingConfigs.getByName("audiomix")
             }
@@ -52,6 +53,7 @@ android {
 }
 
 dependencies {
+    implementation("com.github.naman14:TAndroidLame:1.1") // MP3-Encoder (LAME)
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")

@@ -2,6 +2,8 @@ package com.example.audiomix.ui
 
 import android.content.Context
 import android.os.Build
+import android.media.AudioAttributes
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
@@ -134,43 +136,20 @@ object DesignFonts {
 }
 
 /**
- * Rattern des Zahnrads (ein Zahn = ein Tick). Öffnen (links herum) = harter Schlag, danach leichter Klick;
- * Schließen (rechts herum) = leichter Klick, dann harter Schlag.
- * Nutzt zuerst die fertig abgestimmten Effekte des Handys (kräftig und knackig), sonst lange, volle Impulse.
+ * Rattern des Zahnrads (ein Zahn = ein Tick). Öffnen (links herum) = voll, Schließen = etwas leichter.
+ * Ein voller Impuls mit Medien-Kennung: feine System-Effekte sind auf vielen Handys kaum spürbar.
  */
 fun gearTick(ctx: Context, opening: Boolean) {
     try {
         val vib = ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
         if (!vib.hasVibrator()) return
-        if (Build.VERSION.SDK_INT >= 30 &&
-            vib.areAllPrimitivesSupported(
-                VibrationEffect.Composition.PRIMITIVE_CLICK,
-                VibrationEffect.Composition.PRIMITIVE_THUD
-            )
-        ) {
-            val c = VibrationEffect.startComposition()
-            if (opening) {
-                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1f)
-                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.6f, 20)
-            } else {
-                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.6f)
-                c.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 1f, 20)
-            }
-            vib.vibrate(c.compose())
-            return
+        val effect = VibrationEffect.createOneShot(28L, if (opening) 255 else 200)
+        if (Build.VERSION.SDK_INT >= 33) {
+            vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
+        } else {
+            @Suppress("DEPRECATION")
+            vib.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build())
         }
-        if (Build.VERSION.SDK_INT >= 29) {
-            vib.vibrate(
-                VibrationEffect.createPredefined(
-                    if (opening) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK
-                )
-            )
-            return
-        }
-        // Ältere Handys: lange, volle Impulse (kurze unter ~20 ms spürt der Motor kaum)
-        val t = longArrayOf(0L, 28L, 12L, 18L)
-        val a = if (opening) intArrayOf(0, 255, 0, 120) else intArrayOf(0, 120, 0, 255)
-        vib.vibrate(VibrationEffect.createWaveform(t, a, -1))
     } catch (e: Exception) {
     }
 }

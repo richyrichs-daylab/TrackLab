@@ -8,6 +8,7 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import com.naman14.androidlame.LameBuilder
 import java.io.File
 import java.io.FileDescriptor
 import java.io.FileInputStream
@@ -36,7 +37,6 @@ object Exporter {
 
     /** Speichert das Projekt im Download-Ordner. Gibt den Dateinamen zurück oder null bei Fehlern. */
     fun export(context: Context, project: Project, format: ExportFormat): String? {
-        if (format == ExportFormat.MP3) return null
         if (project.tracks.all { it.clips.isEmpty() }) return null
 
         val app = context.applicationContext
@@ -65,7 +65,11 @@ object Exporter {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(
                     MediaStore.MediaColumns.MIME_TYPE,
-                    if (format == ExportFormat.WAV) "audio/x-wav" else "audio/ogg"
+                    when (format) {
+                        ExportFormat.WAV -> "audio/x-wav"
+                        ExportFormat.MP3 -> "audio/mpeg"
+                        ExportFormat.OPUS -> "audio/ogg"
+                    }
                 )
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -78,6 +82,10 @@ object Exporter {
                 val stream = resolver.openOutputStream(uri)
                     ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
                 stream.use { writeWav(it, renderer) }
+            } else if (format == ExportFormat.MP3) {
+                val stream = resolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
+                stream.use { writeMp3(it, renderer) }
             } else {
                 val pfd = resolver.openFileDescriptor(uri, "rw")
                     ?: throw IllegalStateException("Datei konnte nicht geöffnet werden")
@@ -125,6 +133,44 @@ object Exporter {
             AudioImport.progress.set((position * 100L / total).toInt().coerceIn(0, 99))
         }
         out.flush()
+    }
+
+    /** MP3 mit 192 kbit/s über den LAME-Encoder. */
+    private fun writeMp3(out: OutputStream, renderer: MixRenderer) {
+        try {
+            val lame = LameBuilder()
+                .setInSampleRate(MixRenderer.RATE)
+                .setOutSampleRate(MixRenderer.RATE)
+                .setOutChannels(2)
+                .setOutBitrate(192)
+                .setQuality(5)
+                .build()
+            try {
+                val total = renderer.totalFrames
+                val chunkFrames = 8192
+                val shorts = ShortArray(chunkFrames * 2)
+                val mp3 = ByteArray(chunkFrames * 5 / 4 + 7200)
+                var position = 0L
+                while (position < total) {
+                    checkCancel()
+                    val n = minOf(chunkFrames.toLong(), total - position).toInt()
+                    renderer.render(position, n, shorts)
+                    val count = lame.encodeBufferInterLeaved(shorts, n, mp3)
+                    if (count < 0) throw IllegalStateException("MP3-Fehler $count")
+                    out.write(mp3, 0, count)
+                    position += n
+                    AudioImport.progress.set((position * 100L / total).toInt().coerceIn(0, 99))
+                }
+                val rest = lame.flush(mp3)
+                if (rest > 0) out.write(mp3, 0, rest)
+                out.flush()
+            } finally {
+                lame.close()
+            }
+        } catch (e: LinkageError) {
+            // Native Bibliothek lässt sich auf diesem Gerät nicht laden
+            throw IllegalStateException("MP3-Encoder nicht verfügbar", e)
+        }
     }
 
     private fun wavHeader(dataBytes: Long): ByteArray {

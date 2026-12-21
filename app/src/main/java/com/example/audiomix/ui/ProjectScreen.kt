@@ -30,6 +30,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -71,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -509,10 +511,6 @@ fun ProjectScreen(
     }
 
     fun runExport(snapshot: Project) {
-        if (exportFormat == ExportFormat.MP3) {
-            Toast.makeText(context, "MP3-Export folgt in der nächsten Etappe. Bitte WAV oder Opus wählen.", Toast.LENGTH_LONG).show()
-            return
-        }
         if (editor.endBar() <= 0.0) {
             Toast.makeText(context, "Noch kein Audio vorhanden", Toast.LENGTH_SHORT).show()
             return
@@ -590,24 +588,18 @@ fun ProjectScreen(
     }
 
     val division = timeline.division(density)
-    val gridLabel = when {
-        division < 1.0 -> "2/1"
-        division == 1.0 -> "1"
-        else -> "1/${division.toInt()}"
-    }
-
-    // ---- Titelzeile: wird zweimal gebaut, damit Name und Pfeil über dem Lade-Glanz liegen können ----
+    // ---- Titelzeile: wird zweimal gebaut, damit der Name über dem Lade-Glanz liegen können ----
     @Composable
     fun TitleRow(topLayer: Boolean) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .scrubBlur(scrubbing)
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp),
+                .padding(start = GAP, end = GAP, top = GAP),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                modifier = Modifier.weight(1f).height(20.dp).wrapContentHeight(unbounded = true),
                 contentAlignment = Alignment.Center
             ) {
                 if (editingName && !topLayer) {
@@ -638,7 +630,7 @@ fun ProjectScreen(
                         lineHeight = 24.sp,
                         fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = if (topLayer) {
                             Modifier
@@ -651,38 +643,6 @@ fun ProjectScreen(
                     )
                 }
             }
-
-            // Export-Format
-            Box(modifier = if (topLayer) Modifier.alpha(0f) else Modifier.swipeVertical(onDown = { formatMenu = true })) {
-                PillButton(
-                    text = exportFormat.label,
-                    onClick = { if (!topLayer) formatMenu = true }
-                )
-                if (!topLayer) {
-                    DropdownMenu(
-                        expanded = formatMenu,
-                        onDismissRequest = { formatMenu = false },
-                        modifier = Modifier.swipeVertical(onUp = { formatMenu = false })
-                    ) {
-                        ExportFormat.values().filter { it != exportFormat }.forEach { f ->
-                            DropdownMenuItem(
-                                text = { Text(f.label) },
-                                onClick = {
-                                    formatMenu = false
-                                    onExportFormatChange(f)
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = "↑",
-                color = colors.onBackground,
-                fontSize = 40.sp,
-                modifier = Modifier.clickable(onClick = onClose).padding(8.dp)
-            )
         }
     }
 
@@ -696,99 +656,12 @@ fun ProjectScreen(
 
             TitleRow(topLayer = false)
 
-            // ---- Steuerzeile ----
+            // ---- Button-Zeile: alle Abstände gleich (GAP) ----
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(GAP),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(GAP)
             ) {
-                Text(
-                    text = "<",
-                    color = colors.onBackground.copy(alpha = if (editor.canUndo) 1f else 0.25f),
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier
-                        .scrubArrow(canStep = { editor.canUndo }, step = { editor.undo() }, onScrubbing = { scrubbing = it })
-                        .padding(horizontal = 8.dp)
-                )
-                Text(
-                    text = ">",
-                    color = colors.onBackground.copy(alpha = if (editor.canRedo) 1f else 0.25f),
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Black,
-                    modifier = Modifier
-                        .scrubArrow(canStep = { editor.canRedo }, step = { editor.redo() }, onScrubbing = { scrubbing = it })
-                        .padding(horizontal = 8.dp)
-                )
-                Text(
-                    text = gridLabel,
-                    color = colors.onBackground,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black
-                )
-                Spacer(Modifier.weight(1f))
-
-                if (editingBpm) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.Black)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        BasicTextField(
-                            value = bpmText,
-                            onValueChange = { v ->
-                                if (v.text.length <= 3 && v.text.all { it.isDigit() }) bpmText = v
-                            },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                color = Color(0xFFE8607A),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = LocalAppFont.current
-                            ),
-                            cursorBrush = SolidColor(Color(0xFFE8607A)),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(onDone = { commitBpmField() }),
-                            modifier = Modifier.width(40.dp).focusRequester(bpmFocus)
-                        )
-                        Text(
-                            text = " bpm",
-                            color = Color(0xFFE8607A),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                    }
-                } else {
-                    Box(modifier = Modifier.swipeVertical(onDown = { bpmWheel = true })) {
-                        PillButton(
-                            text = "${editor.project.bpm} bpm",
-                            onClick = { editingBpm = true },
-                            onLongClick = { editingBpm = true }
-                        )
-                        if (bpmWheel) {
-                            BpmWheel(
-                                current = editor.project.bpm,
-                                onConfirm = {
-                                    bpmWheel = false
-                                    startBpmChange(it)
-                                },
-                                onDismiss = { bpmWheel = false }
-                            )
-                        }
-                    }
-                }
-
-                Box(modifier = Modifier.scrubBlur(scrubbing)) {
-                    PillButton(text = "ex.", onClick = { runExport(editor.project) })
-                }
-
                 Box(modifier = Modifier.scrubBlur(scrubbing).swipeVertical(onDown = { plusMenu = true })) {
                     PlaceholderButton(label = "+", size = 44.dp, onClick = { plusMenu = true })
                     DropdownMenu(
@@ -846,6 +719,96 @@ fun ProjectScreen(
                             }
                         )
                     }
+                }
+                if (editingBpm) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.Black)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        BasicTextField(
+                            value = bpmText,
+                            onValueChange = { v ->
+                                if (v.text.length <= 3 && v.text.all { it.isDigit() }) bpmText = v
+                            },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = Color(0xFFE8607A),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = LocalAppFont.current
+                            ),
+                            cursorBrush = SolidColor(Color(0xFFE8607A)),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(onDone = { commitBpmField() }),
+                            modifier = Modifier.width(40.dp).focusRequester(bpmFocus)
+                        )
+                        Text(
+                            text = " bpm",
+                            color = Color(0xFFE8607A),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                } else {
+                    Box(modifier = Modifier.weight(1f).swipeVertical(onDown = { bpmWheel = true })) {
+                        PillButton(
+                            text = "${editor.project.bpm} bpm",
+                            onClick = { editingBpm = true },
+                            onLongClick = { editingBpm = true },
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                        )
+                        if (bpmWheel) {
+                            Box(Modifier.align(Alignment.TopCenter).width(60.dp)) { BpmWheel(
+                                current = editor.project.bpm,
+                                onConfirm = {
+                                    bpmWheel = false
+                                    startBpmChange(it)
+                                },
+                                onDismiss = { bpmWheel = false }
+                            ) }
+                        }
+                    }
+                }
+
+                // Export-Format
+                Box(modifier = Modifier.weight(1f).scrubBlur(scrubbing).swipeVertical(onDown = { formatMenu = true })) {
+                    PillButton(
+                        text = exportFormat.label,
+                        onClick = { formatMenu = true },
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    )
+                    DropdownMenu(
+                        expanded = formatMenu,
+                        onDismissRequest = { formatMenu = false },
+                        modifier = Modifier.swipeVertical(onUp = { formatMenu = false })
+                    ) {
+                        ExportFormat.values().filter { it != exportFormat }.forEach { f ->
+                            DropdownMenuItem(
+                                text = { Text(f.label) },
+                                onClick = {
+                                    formatMenu = false
+                                    onExportFormatChange(f)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f).scrubBlur(scrubbing)) {
+                    PillButton(
+                        text = "Exp.",
+                        onClick = { runExport(editor.project) },
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    )
                 }
             }
 
@@ -1016,146 +979,116 @@ fun ProjectScreen(
                     }
                 }
 
-                // Papierkorb, Play/Pause, Reset, Bearbeiten, Effekte und Stummschalten
-                Box(
+                // Unten: Aktionen (bei Auswahl) und darunter Zurück, Play/Pause, Vor
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(150.dp)
-                        .scrubBlur(scrubbing)
                         .pointerInput(Unit) {
                             detectTapGestures {
                                 if (editor.selectedTrackIds.size == 1) editor.clearSelection()
                             }
                         }
+                        .padding(vertical = GAP),
+                    verticalArrangement = Arrangement.spacedBy(GAP)
                 ) {
-                    if (selectedRows.isNotEmpty()) {
-                        if (atomic) AtomicTrash(
-                            Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 24.dp)
-                                .clickable { editor.deleteSelection() }
-                                .padding(8.dp),
-                            colors.onBackground
-                        ) else Image(
-                            painter = painterResource(R.drawable.ic_trash),
-                            contentDescription = "Löschen",
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .padding(start = 24.dp)
-                                .clickable { editor.deleteSelection() }
-                                .padding(8.dp)
-                                .size(44.dp)
-                        )
-                        val allMuted = selectedRows.all { it.value.muted }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(end = 24.dp)
-                                .clickable { editor.toggleMute() }
-                                .padding(8.dp)
+                    if (selectedRows.isNotEmpty() || patternBlock != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().scrubBlur(scrubbing).padding(horizontal = GAP),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_speaker_muted),
-                                contentDescription = "Stummschalten",
-                                tint = if (allMuted) Color(0xFFE8607A) else colors.onBackground,
-                                modifier = Modifier.size(44.dp)
-                            )
-                        }
-
-                        // "Effekte" über dem Stumm-Button
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 6.dp, end = 12.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.rowBg)
-                                .combinedClickable(
-                                    onClick = { effectsOpen = !effectsOpen },
-                                    onLongClick = { effectsOpen = !effectsOpen }
+                            if (selectedRows.isNotEmpty()) {
+                                if (atomic) AtomicTrash(
+                                    Modifier.clickable { editor.deleteSelection() },
+                                    colors.onBackground
+                                ) else Image(
+                                    painter = painterResource(R.drawable.ic_trash),
+                                    contentDescription = "Löschen",
+                                    modifier = Modifier.clickable { editor.deleteSelection() }.size(40.dp)
                                 )
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = "Effekte",
-                                color = if (effectsOpen) Color(0xFFE8607A) else colors.onBackground,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                    }
-
-                    // "Reset" (nur bei geöffnetem Effekte-Fenster): setzt den gewählten Effekt zurück
-                    if (effectsOpen && selectedRows.isNotEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(top = 6.dp, start = 12.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.rowBg)
-                                .clickable {
+                            }
+                            // "Reset" (Effekte-Fenster offen) bzw. "Bearbeiten" (Effekt- und Synth-Blöcke)
+                            if (effectsOpen && selectedRows.isNotEmpty()) {
+                                BottomPill("Reset", false) {
                                     editor.resetEffect(FX_KEYS[effectTab.coerceIn(0, FX_KEYS.size - 1)])
                                     fxVerlauf = null
                                 }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = "Reset",
-                                color = colors.onBackground,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black
-                            )
+                            } else if (patternBlock != null) {
+                                BottomPill("Bearbeiten", rollOpen) { rollOpen = !rollOpen }
+                            }
+                            if (selectedRows.isNotEmpty()) {
+                                BottomPill("Effekte", effectsOpen) { effectsOpen = !effectsOpen }
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_speaker_muted),
+                                    contentDescription = "Stummschalten",
+                                    tint = if (selectedRows.all { it.value.muted }) Color(0xFFE8607A) else colors.onBackground,
+                                    modifier = Modifier.clickable { editor.toggleMute() }.size(40.dp)
+                                )
+                            }
                         }
                     }
 
-                    // "Bearbeiten" über dem Papierkorb (nur bei Effekt- und Synth-Blöcken)
-                    if (patternBlock != null && !effectsOpen) {
+                    // Die Pfeile sitzen genau mittig zwischen Bildschirmrand und Play-Button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_history_arrow),
+                                contentDescription = "Rückgängig",
+                                modifier = Modifier
+                                    .scrubArrow(canStep = { editor.canUndo }, step = { editor.undo() }, onScrubbing = { scrubbing = it })
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .alpha(if (editor.canUndo) 1f else 0.25f)
+                                    .size(width = 40.dp, height = 37.5.dp)
+                                    .scale(scaleX = -1f, scaleY = 1f)
+                            )
+                        }
                         Box(
                             modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(top = 6.dp, start = 12.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.rowBg)
-                                .clickable { rollOpen = !rollOpen }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = "Bearbeiten",
-                                color = if (rollOpen) Color(0xFFE8607A) else colors.onBackground,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(if (atomic) 128.dp else 110.dp)
-                            .clip(CircleShape)
-                            .then(if (atomic) Modifier else Modifier.background(Color.Black))
-                            .clickable {
-                                if (playing) {
-                                    playing = false
-                                } else {
-                                    val end = editor.endBar()
-                                    if (end <= 0.0) {
-                                        Toast.makeText(context, "Noch kein Audio vorhanden", Toast.LENGTH_SHORT).show()
+                                .scrubBlur(scrubbing)
+                                .size(72.dp)
+                                .then(if (atomic) Modifier else Modifier.clip(CircleShape).background(Color.Black))
+                                .clickable {
+                                    if (playing) {
+                                        playing = false
                                     } else {
-                                        if (editor.cursorBar >= end) editor.cursorBar = 0.0
-                                        playing = true
+                                        val end = editor.endBar()
+                                        if (end <= 0.0) {
+                                            Toast.makeText(context, "Noch kein Audio vorhanden", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            if (editor.cursorBar >= end) editor.cursorBar = 0.0
+                                            playing = true
+                                        }
                                     }
-                                }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (atomic) AtomicPlay(playing, Modifier.size(128.dp), colors.onBackground) else Box(
-                            modifier = Modifier.size(84.dp).clip(CircleShape).background(Color.White),
+                                },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = if (playing) "⏸" else "▶",
-                                fontSize = 40.sp,
-                                color = if (playing) Color(0xFFFF9800) else Color(0xFFB02060)
+                            if (atomic) Image(
+                                painter = painterResource(if (playing) R.drawable.pause_button else R.drawable.play_button),
+                                contentDescription = if (playing) "Pause" else "Abspielen",
+                                modifier = Modifier.size(72.dp)
+                            ) else Box(
+                                modifier = Modifier.size(56.dp).clip(CircleShape).background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (playing) "⏸" else "▶",
+                                    fontSize = 28.sp,
+                                    color = if (playing) Color(0xFFFF9800) else Color(0xFFB02060)
+                                )
+                            }
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_history_arrow),
+                                contentDescription = "Wiederholen",
+                                modifier = Modifier
+                                    .scrubArrow(canStep = { editor.canRedo }, step = { editor.redo() }, onScrubbing = { scrubbing = it })
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .alpha(if (editor.canRedo) 1f else 0.25f)
+                                    .size(width = 40.dp, height = 37.5.dp)
                             )
                         }
                     }
@@ -1306,6 +1239,29 @@ private fun LoadingLayer(percent: Int) {
                 modifier = Modifier.padding(horizontal = 40.dp)
             )
         }
+    }
+}
+
+/** Einheitlicher Abstand zwischen Titel, Buttons und Bildschirmrand. */
+private val GAP = 12.dp
+
+/** Kleiner Textbutton im unteren Bereich. */
+@Composable
+private fun BottomPill(label: String, active: Boolean, onClick: () -> Unit) {
+    val colors = LocalAppColors.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.rowBg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (active) Color(0xFFE8607A) else colors.onBackground,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Black
+        )
     }
 }
 

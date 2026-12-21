@@ -162,11 +162,11 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 }
             )
 
-            "project" -> CompositionLocalProvider(
+            "project" -> remember { openProject }?.let { shownProject -> CompositionLocalProvider(
                 LocalAppFont provides (if (design == "atomic") mono else null),
                 LocalTextStyle provides (if (design == "atomic") LocalTextStyle.current.copy(fontFamily = mono) else LocalTextStyle.current)
             ) { ProjectScreen(
-                project = openProject!!,
+                project = shownProject,
                 onSave = { saved ->
                     // Zwischenlager: erst nach 1 s ohne Änderung auf die Festplatte
                     pending[saved.id] = saved
@@ -203,7 +203,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                     closeToStart()
                 },
                 design = design
-            ) }
+            ) } }
 
             else -> StartScreen(
                 design = design,
@@ -248,13 +248,7 @@ fun AudioMixApp(repo: ProjectRepository, settings: SettingsStore) {
                 onExport = { id ->
                     flushBlocking(projects)
                     val project = repo.get(id)
-                    if (exportFormat == ExportFormat.MP3) {
-                        Toast.makeText(
-                            context,
-                            "MP3-Export folgt in der nächsten Etappe. Bitte WAV oder Opus wählen (im Projekt).",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    } else if (project == null || project.tracks.all { it.clips.isEmpty() }) {
+                    if (project == null || project.tracks.all { it.clips.isEmpty() }) {
                         Toast.makeText(context, "Noch kein Audio vorhanden", Toast.LENGTH_SHORT).show()
                     } else {
                         Toast.makeText(context, "Export läuft …", Toast.LENGTH_SHORT).show()

@@ -43,9 +43,9 @@ fun PlaceholderButton(label: String, size: Dp, onClick: () -> Unit) {
 /** Platzhalter für Textbuttons wie "ex." und "100 bpm". */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PillButton(text: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
+fun PillButton(text: String, onClick: () -> Unit, onLongClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(Color.Black)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)

@@ -106,12 +106,9 @@ fun AtomicTrash(modifier: Modifier = Modifier, color: Color = Color.Black) {
 @Composable
 fun AtomicPlay(playing: Boolean, modifier: Modifier = Modifier, color: Color = Color.Black) {
     Canvas(modifier) {
-        val k = minOf(size.width, size.height) / 165f
+        val k = minOf(size.width, size.height) / 60f
         val cx = size.width / 2f
         val cy = size.height / 2f
-        for (p in ringDots) {
-            drawCircle(color, p[2] / 10f * k, Offset(cx + p[0] * k, cy + p[1] * k))
-        }
         if (playing) {
             drawRect(color, Offset(cx - 19f * k, cy - 23.5f * k), Size(13f * k, 47f * k))
             drawRect(color, Offset(cx + 6f * k, cy - 23.5f * k), Size(13f * k, 47f * k))

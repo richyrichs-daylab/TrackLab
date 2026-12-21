@@ -18,6 +18,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Entferntes Icon 4 noch aktiv? Dann zurück auf Icon 1
+        if (com.example.audiomix.data.AppIcons.current(this) == 3) {
+            com.example.audiomix.data.AppIcons.set(this, 0)
+        }
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
