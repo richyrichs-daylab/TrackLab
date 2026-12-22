@@ -728,7 +728,7 @@ fun DesignedStart(
                         )
                     }
                     .padding(horizontal = u * 56f),
-                contentPadding = PaddingValues(top = u * 100f),
+                contentPadding = PaddingValues(top = u * 100f, bottom = u * 215f),
                 verticalArrangement = Arrangement.spacedBy(u * 23f)
             ) {
                 items(projects, key = { it.id }) { project ->
@@ -764,7 +764,6 @@ fun DesignedStart(
                         onExportClick = { onExport(project.id) }
                     )
                 }
-                item { FlyingParrot(u * 300f, u * 215f) }
             }
             Box(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().height(u * 260f),

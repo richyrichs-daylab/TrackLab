@@ -867,9 +867,7 @@ private fun TrackBadge(track: Track, selected: Boolean) {
             contentAlignment = Alignment.Center
         ) {
             when (track.type) {
-                TrackType.AUDIO -> if (LocalAppFont.current != null) {
-                    AtomicVault(Modifier.size(30.dp).alpha(if (track.muted) 0.4f else 1f))
-                } else Text(
+                TrackType.AUDIO -> Text(
                     text = "📁",
                     fontSize = 22.sp,
                     modifier = Modifier.alpha(if (track.muted) 0.4f else 1f)

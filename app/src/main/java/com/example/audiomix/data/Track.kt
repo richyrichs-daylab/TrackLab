@@ -14,6 +14,8 @@ enum class TrackType { AUDIO, EFFECT, SYNTH }
 /** Felder der Musikrolle werden als Tonzeile * CELL_BASE + Feldnummer gespeichert. */
 const val CELL_BASE = 100000
 
+private val REMOVED_EFFECTS = setOf(3, 6, 7, 9, 10, 14, 17, 23)
+
 /** Gespeicherte Felder pro Takt (feinste Stufe: 1/64). */
 const val PATTERN_RES = 64
 
@@ -174,6 +176,11 @@ data class Clip(
                     pattern.add(legacyLane * CELL_BASE + k)
                     k += PATTERN_RES / 4
                 }
+            }
+
+            // Gelöschte Effekt-Sounds verschwinden auch aus alten Projekten
+            if (!remapSynth && o.optInt("instrument", 0) == 0) {
+                pattern.removeAll { it / CELL_BASE in REMOVED_EFFECTS }
             }
 
             return Clip(

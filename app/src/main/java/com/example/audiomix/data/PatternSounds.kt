@@ -44,7 +44,7 @@ object Sounds {
             drum(2),
             drum(3),
             drum(4),
-            drum(5),
+            drum(5).let { s -> ShortArray(s.size) { (s[it] / 2).toShort() } }, // Hitsch 3: halbe Lautstärke
             sample("whoosh1"),
             sample("whoosh2"),
             sample("klick"),
@@ -70,22 +70,12 @@ object Sounds {
             0 to intArrayOf(0, 8, 16, 24),  // Trommel 1: jedes 1/4
             2 to intArrayOf(4),             // Hitsch 2: 2. 1/8
             4 to intArrayOf(12),            // Händeklatschen: 4. 1/8
-            10 to intArrayOf(28)            // Trommel 3: 8. 1/8
+            11 to intArrayOf(28)            // Blech: 8. 1/8
         )
     }
 
-    /** Fertiges Muster "Mix 2". */
-    val MIX2: Set<Int> by lazy {
-        mix(
-            0 to intArrayOf(0, 8, 16, 24),  // Trommel 1: jedes 1/4
-            23 to intArrayOf(12),           // Trommel 6: 4. 1/8
-            15 to intArrayOf(20, 28),       // Mausklick: 6. und 8. 1/8
-            16 to intArrayOf(30)            // Plopp: 16. 1/16
-        )
-    }
-
-    /** Reihenfolge der Effekt-Zeilen auf dem Bildschirm: alle Trommeln zuerst. */
-    private val effectOrder = intArrayOf(0, 9, 10, 11, 12, 23, 24, 25, 1, 2, 3, 4, 5, 6, 7, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22)
+    /** Reihenfolge der Effekt-Zeilen auf dem Bildschirm: Drums, Hitsch, Blech, dann der Rest. */
+    private val effectOrder = intArrayOf(0, 25, 24, 1, 2, 12, 11, 21, 22, 8, 13, 4, 5, 16, 15, 18, 19, 20)
 
     /** Eigene Liste: nur bei Effekten, [instrument] ist dann die Listen-Nummer. */
     private fun custom(type: TrackType, instrument: Int) = type == TrackType.EFFECT && instrument != 0
@@ -177,12 +167,12 @@ object Sounds {
             synthMidi.map { noteName(if (instrument == 2) it - 12 else it) }
         } else {
             listOf(
-                "Trommel 1", "Hitsch", "Hitsch 2", "Knaller", "Händeklatschen",
-                "Fingerschnipsen", "Pen click", "Krach", "zzzzz",
-                "Trommel 2", "Trommel 3", "Trommel 4", "Trommel 5",
-                "Whoosh", "Whoosh 2", "Mausklick", "Plopp", "Kasse",
-                "Richtig", "Falsch", "Piep", "Hut", "Glasbruch",
-                "Trommel 6", "Trommel 7", "Trommel 8"
+                "Drum 1", "Hitsch 1", "Hitsch 2", "", "slap",
+                "Murmel", "", "", "zzzzz",
+                "", "", "Blech", "Hitsch 3",
+                "Whoosh", "", "Mausklick", "Plopp", "",
+                "Richtig", "Falsch", "Piep", "Tor", "Glasbruch",
+                "", "Drum 3", "Drum 2"
             )
         }
 }

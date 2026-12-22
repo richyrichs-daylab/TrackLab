@@ -345,6 +345,32 @@ private fun ValueLabels(labels: List<Pair<Float, String>>, marginDp: Int, modifi
     }
 }
 
+/** Mehrere Reihen mit einem gemeinsamen, hohen "Verlauf"-Knopf rechts. */
+@Composable
+private fun VerlaufGroup(active: Boolean, rows: Int, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val colors = LocalAppColors.current
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) { content() }
+        Box(
+            modifier = Modifier
+                .padding(end = 8.dp)
+                .height((54 * rows - 12).dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.onBackground.copy(alpha = 0.08f))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Verlauf",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Black,
+                color = if (active) colors.onBackground else colors.onBackground.copy(alpha = 0.35f)
+            )
+        }
+    }
+}
+
 /** Eine Reihe: Name, Regler (oder Verlauf-Regler) und der "Verlauf"-Knopf. */
 @Composable
 private fun FxRow(
@@ -517,14 +543,16 @@ fun EffectsPanel(
             when (current) {
                 0 -> {
                     // Tonhöhen: Treble, Mid, Bass
+                    VerlaufGroup(verlauf != null, 3, { onVerlauf(if (verlauf != null) null else 0) }) {
                     for (band in 0..2) {
-                        val inVerlauf = verlauf == band
-                        val greyed = verlauf != null && !inVerlauf
+                        val inVerlauf = verlauf != null
+                        val greyed = false
                         FxRow(
                             label = BAND_NAMES[band],
                             greyed = greyed,
                             inVerlauf = inVerlauf,
-                            onVerlauf = { onVerlauf(if (inVerlauf) null else band) },
+                            onVerlauf = {},
+                            showVerlauf = false,
                             labels = if (inVerlauf) fadeLabels(track.eqFadeIn[band], track.eqFadeOut[band]) else {
                                 val range = if (band == 1) 12 else 24
                                 val db = track.eqGain[band]
@@ -554,18 +582,21 @@ fun EffectsPanel(
                             }
                         }
                     }
+                    }
                 }
 
                 1 -> {
                     // Delay: Decay, Time, Mix
+                    VerlaufGroup(verlauf != null, 3, { onVerlauf(if (verlauf != null) null else 0) }) {
                     for (p in 0..2) {
-                        val inVerlauf = verlauf == p
-                        val greyed = verlauf != null && !inVerlauf
+                        val inVerlauf = verlauf != null
+                        val greyed = false
                         FxRow(
                             label = DELAY_NAMES[p],
                             greyed = greyed,
                             inVerlauf = inVerlauf,
-                            onVerlauf = { onVerlauf(if (inVerlauf) null else p) },
+                            onVerlauf = {},
+                            showVerlauf = false,
                             labels = if (inVerlauf) fadeLabels(track.delayFadeIn[p], track.delayFadeOut[p]) else {
                                 val v = track.delay[p]
                                 val ms = 50.0 + v * 950.0
@@ -597,6 +628,7 @@ fun EffectsPanel(
                                 )
                             }
                         }
+                    }
                     }
                 }
 
@@ -645,14 +677,16 @@ fun EffectsPanel(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
+                            VerlaufGroup(verlauf != null, 2, { onVerlauf(if (verlauf != null) null else 0) }) {
                             for (p in 0..1) {
-                                val inVerlauf = verlauf == p
-                                val greyed = verlauf != null && !inVerlauf
+                                val inVerlauf = verlauf != null
+                                val greyed = false
                                 FxRow(
                                     label = RADIO_NAMES[p],
                                     greyed = greyed,
                                     inVerlauf = inVerlauf,
-                                    onVerlauf = { onVerlauf(if (inVerlauf) null else p) },
+                                    onVerlauf = {},
+                            showVerlauf = false,
                                     labels = if (inVerlauf) fadeLabels(track.radioFadeIn[p], track.radioFadeOut[p]) else {
                                         val v = track.radio[p]
                                         one(v, if (p == 0) percent(v) else hertz(500.0 + v * v * 14000.0))
@@ -679,6 +713,7 @@ fun EffectsPanel(
                                         )
                                     }
                                 }
+                            }
                             }
                         }
                     }

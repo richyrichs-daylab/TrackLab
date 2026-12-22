@@ -65,6 +65,7 @@ object Backup {
     fun write(app: Context, stream: java.io.OutputStream) {
         val projectsDir = File(app.filesDir, "projects")
         ZipOutputStream(BufferedOutputStream(stream)).use { zip ->
+            zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION) // nicht quetschen: viel schneller
             for (file in projectsDir.listFiles { f -> f.extension == "json" }.orEmpty()) {
                 addFile(zip, "projects/${file.name}", file)
             }

@@ -722,14 +722,6 @@ Unmirrored {
                                     rollOpen = true
                                 }
                             )
-                            DropdownMenuItem(
-                                text = { Text("Mix 2") },
-                                onClick = {
-                                    plusMenu = false
-                                    editor.addPatternClip(TrackType.EFFECT, Sounds.MIX2)
-                                    rollOpen = true
-                                }
-                            )
                         }
                         if (type == null || type == TrackType.SYNTH) {
                             DropdownMenuItem(
